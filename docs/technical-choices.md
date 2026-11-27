@@ -36,6 +36,7 @@ livetrack/
 │   ├── architecture.md
 │   ├── technical-choices.md
 │   ├── roadmap.md
+│   ├── open-questions.md    ← questions set aside, to decide one by one
 │   ├── stories/             ← one user story per file (index in README.md)
 │   └── api.md               ← batch format, routes, error codes
 ├── server/                  ← Cloudflare Worker (TypeScript, Hono)

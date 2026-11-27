@@ -6,7 +6,8 @@
     "typecheck": "tsc",
     "types": "wrangler types",
     "db:migrate": "wrangler d1 migrations apply DB --local",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "admin": "node scripts/admin.ts"
   },
   "type": "module",
   "dependencies": {
