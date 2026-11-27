@@ -4,6 +4,7 @@ Live tracking of a bike ride for family and friends: an Android app sends GPS po
 
 - Documentation: [docs/](docs/) — [description](docs/description.md), [user stories](docs/stories/README.md), [architecture](docs/architecture.md), [API](docs/api.md), [open questions](docs/open-questions.md)
 - Server: [server/](server/) — Cloudflare Worker (TypeScript, Hono, D1)
+- Android app: [android/](android/) — Kotlin, Jetpack Compose
 - Tools: [tools/](tools/) — GPX replay to test without a phone
 
 ## Run the server locally
@@ -33,3 +34,22 @@ cd server
 npm test          # Vitest, runs in the Workers runtime with a local D1
 npm run typecheck
 ```
+
+## Android app
+
+Requires a JDK (17+) and the Android SDK (`~/Android/Sdk`, path set in `android/local.properties`, which is not committed:
+`sdk.dir=/home/<you>/Android/Sdk`).
+
+```sh
+cd android
+./gradlew assembleDebug        # APK in app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest    # unit tests (JVM)
+./gradlew lintDebug
+```
+
+Install on a phone: copy `app-debug.apk` to the phone and open it (allow installs from unknown sources), or
+`adb install app/build/outputs/apk/debug/app-debug.apk` with USB debugging enabled.
+
+In the app, enter the server URL and the token printed by `npm run admin -- create-user`, tap "Test connection", then
+"Save". The phone must reach the server: a deployed Worker, or `wrangler dev --ip 0.0.0.0` on the local network (debug
+builds allow plain HTTP).

@@ -1,6 +1,6 @@
 # LiveTrack Bike
 
-Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts). Android app to come in `android/`.
+Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts). Android app in `android/`.
 
 ## Working agreements
 
@@ -16,3 +16,10 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
 - Design rule: the server stores and serves raw batches, the tracking page (`server/public/`) computes the stats. Stats logic lives in `public/stats.js` and is unit-tested.
 - Timestamps are epoch milliseconds everywhere. User tokens are stored as SHA-256 hashes only.
 - Admin: `npm run admin -- create-user|rotate-token|list-users` (`--remote` for production).
+
+## Android (`android/`)
+
+- Kotlin, Jetpack Compose, single activity; no DI framework (`LiveTrackApp` holds the shared objects).
+- Run from `android/`: `./gradlew assembleDebug testDebugUnitTest lintDebug`. No emulator available in this environment (no KVM): test on a real phone.
+- Tracking logic lives in `tracking/TrackingEngine.kt` (plain Kotlin, unit-tested with a fake API); `TrackingService` only wires GPS, timers and the notification.
+- Versions in `gradle/libs.versions.toml`.
