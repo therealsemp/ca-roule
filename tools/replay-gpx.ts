@@ -1,11 +1,15 @@
 // Replays a GPX track against the server, as the Android app would.
 //
-//   LIVETRACK_TOKEN=<token> node tools/replay-gpx.ts <file.gpx> [--url http://localhost:8787] [--speed 10]
+//   CAROULE_TOKEN=<token> node tools/replay-gpx.ts <file.gpx> [--url http://localhost:8787] [--speed 10] [--no-stop]
 //
 // Starts a ride, sends the points in batches of 30 s of ride time, then stops the ride.
+// Ctrl+C stops the ride early (a second Ctrl+C quits at once).
+// --no-stop never stops the ride, at the end or on Ctrl+C: it simulates a phone that loses the
+// network or shuts down, the tracking page then shows "No news" after 5 min.
 // Point timestamps are shifted so that the ride starts now. --speed N sends batches N times
 // faster than real time (timestamps keep the real ride pace, so speeds stay realistic).
 import { readFileSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
 interface TrackPoint {
@@ -23,14 +27,17 @@ const { values, positionals } = parseArgs({
     url: { type: "string", default: "http://localhost:8787" },
     speed: { type: "string", default: "1" },
     token: { type: "string" },
+    "no-stop": { type: "boolean", default: false },
   },
 });
 
 const file = positionals[0];
-const token = values.token ?? process.env.LIVETRACK_TOKEN;
+const token = values.token ?? process.env.CAROULE_TOKEN;
 const speed = Number(values.speed);
 if (!file || !token || !(speed > 0)) {
-  console.error("Usage: LIVETRACK_TOKEN=<token> node tools/replay-gpx.ts <file.gpx> [--url <server>] [--speed <factor>]");
+  console.error(
+    "Usage: CAROULE_TOKEN=<token> node tools/replay-gpx.ts <file.gpx> [--url <server>] [--speed <factor>] [--no-stop]",
+  );
   process.exit(1);
 }
 
@@ -66,8 +73,6 @@ async function api(path: string, body?: unknown): Promise<Response> {
   return res;
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 const gpxPoints = parseGpx(readFileSync(file, "utf8"));
 if (gpxPoints.length === 0) {
   console.error(`No timed track points found in ${file}`);
@@ -80,11 +85,26 @@ const ride = (await (await api("/api/rides")).json()) as { id: string; shareUrl:
 console.log(`Ride ${ride.id}\nTracking page: ${ride.shareUrl}\n`);
 console.log(`${gpxPoints.length} points in ${batches.length} batches, one every ${BATCH_SPAN_MS / 1000 / speed} s`);
 
+// First Ctrl+C: interrupt the replay (the batch being sent is finished first). Second one: quit at once.
+const interrupt = new AbortController();
+process.on("SIGINT", () => {
+  if (interrupt.signal.aborted) process.exit(130);
+  interrupt.abort();
+});
+
 for (const [i, points] of batches.entries()) {
-  if (i > 0) await sleep(BATCH_SPAN_MS / speed);
+  if (i > 0) await sleep(BATCH_SPAN_MS / speed, undefined, { signal: interrupt.signal }).catch(() => {});
+  if (interrupt.signal.aborted) {
+    console.log(`\nInterrupted after ${i}/${batches.length} batches.`);
+    break;
+  }
   await api(`/api/rides/${ride.id}/batches`, { points });
   console.log(`  batch ${i + 1}/${batches.length} sent (${points.length} points)`);
 }
 
-await api(`/api/rides/${ride.id}/stop`);
-console.log("\nRide stopped.");
+if (values["no-stop"]) {
+  console.log("\nRide left open (--no-stop): the tracking page will show \"No news\" after 5 min.");
+} else {
+  await api(`/api/rides/${ride.id}/stop`);
+  console.log("\nRide stopped.");
+}

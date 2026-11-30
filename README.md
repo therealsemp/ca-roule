@@ -21,10 +21,12 @@ npm run dev                        # http://localhost:8787
 Replay a ride (from the repository root, in another terminal):
 
 ```sh
-LIVETRACK_TOKEN=<token> node tools/replay-gpx.ts tools/sample.gpx --speed 20
+CAROULE_TOKEN=<token> node tools/replay-gpx.ts tools/sample.gpx --speed 20
 ```
 
 The script prints the tracking page URL. `--speed 20` sends batches 20 times faster than real time.
+Ctrl+C stops the ride early; `--no-stop` leaves the ride open (at the end or on Ctrl+C) to simulate a phone that
+loses the network.
 
 ## Tests
 
