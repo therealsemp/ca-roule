@@ -116,27 +116,46 @@ main {
 }
 
 .brand-mark {
-  width: 44px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
+  --mark: var(--violet);
 }
 
-.brand-route {
+@media (prefers-color-scheme: dark) {
+  .brand-mark {
+    --mark: #9277f0;
+  }
+}
+
+.brand-trace,
+.brand-todo {
   fill: none;
-  stroke: var(--violet);
-  stroke-width: 5;
+  stroke: var(--mark);
+  stroke-width: 7;
   stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.brand-todo {
+  stroke-opacity: 0.5;
+  stroke-dasharray: 0.1 11;
 }
 
 .brand-start {
   fill: var(--text);
+  stroke: var(--bg);
+  stroke-width: 3;
 }
 
-.brand-pin {
-  fill: var(--violet);
+.brand-halo {
+  fill: var(--mark);
+  opacity: 0.25;
 }
 
-.brand-pin-hole {
-  fill: var(--bg);
+.brand-position {
+  fill: var(--mark);
+  stroke: var(--bg);
+  stroke-width: 3;
 }
 
 .brand-name {
