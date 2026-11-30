@@ -1,4 +1,4 @@
-# LiveTrack Bike — API
+# Ça roule — API
 
 Contract between the Android app and the server. All timestamps are milliseconds since the Unix epoch (UTC).
 

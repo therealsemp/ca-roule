@@ -1,4 +1,4 @@
-# LiveTrack Bike — Roadmap and Open Questions
+# Ça roule — Roadmap and Open Questions
 
 Four stages, each usable on its own. The backend comes first because it can be tested without a phone, by replaying a GPX file from the watch.
 

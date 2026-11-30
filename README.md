@@ -1,4 +1,4 @@
-# LiveTrack Bike
+# Ça roule
 
 Live tracking of a bike ride for family and friends: an Android app sends GPS positions to a Cloudflare Worker, and followers watch the ride on a map through a share link.
 

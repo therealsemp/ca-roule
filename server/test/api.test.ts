@@ -24,7 +24,7 @@ function call(path: string, init: RequestInit & { token?: string; json?: unknown
     headers.set("Content-Type", "application/json");
     body = JSON.stringify(init.json);
   }
-  return exports.default.fetch(new Request(`https://livetrack.test${path}`, { ...init, headers, body }));
+  return exports.default.fetch(new Request(`https://caroule.test${path}`, { ...init, headers, body }));
 }
 
 async function startRide(token = ALICE_TOKEN): Promise<{ id: string; shareUrl: string }> {
@@ -87,7 +87,7 @@ describe("rides", () => {
     expect(res.status).toBe(201);
     const data = await res.json<{ id: string; shareUrl: string; startedAt: number }>();
     expect(data.id).toMatch(/^[A-Za-z0-9_-]{22}$/);
-    expect(data.shareUrl).toBe(`https://livetrack.test/s/${data.id}`);
+    expect(data.shareUrl).toBe(`https://caroule.test/s/${data.id}`);
     expect(data.startedAt).toBeGreaterThanOrEqual(before);
   });
 

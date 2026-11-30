@@ -1,4 +1,4 @@
-# LiveTrack Bike — Architecture
+# Ça roule — Architecture
 
 Guiding principle: the app sends batches of points, the Worker stores them in D1 without any computation, and the tracking page draws the track and computes the stats itself.
 

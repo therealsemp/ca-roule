@@ -1,4 +1,4 @@
-# LiveTrack Bike — Technical Choices
+# Ça roule — Technical Choices
 
 Chosen stack: Cloudflare Workers + D1 on the server, Leaflet on the tracking page, Kotlin on Android. Everything fits within free tiers.
 
@@ -29,7 +29,7 @@ Chosen stack: Cloudflare Workers + D1 on the server, Leaflet on the tracking pag
 A single Git repository (monorepo): one developer, one product, and the API is the contract between the app and the Worker. A format change happens in a single commit, and Claude Code sees both sides.
 
 ```
-livetrack/
+ca-roule/
 ├── README.md
 ├── docs/
 │   ├── description.md

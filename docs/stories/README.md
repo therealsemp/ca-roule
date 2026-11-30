@@ -1,4 +1,4 @@
-# LiveTrack Bike — User Stories
+# Ça roule — User Stories
 
 Three roles: the cyclist (one of the two users), the follower (who follows the ride, without an account) and the administrator (who creates profiles).
 

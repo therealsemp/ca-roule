@@ -1,5 +1,5 @@
 {
-  "name": "livetrack-server",
+  "name": "caroule-server",
   "scripts": {
     "dev": "wrangler dev",
     "test": "vitest run",

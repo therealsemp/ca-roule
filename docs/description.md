@@ -1,4 +1,4 @@
-# LiveTrack Bike — Project Description
+# Ça roule — Project Description
 
 Goal: let family and friends follow a bike ride live, without a Garmin watch, using a home-made Android app and a free backend. The service is used by two cyclists, each with their own profile.
 
