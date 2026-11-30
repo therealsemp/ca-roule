@@ -1,10 +1,17 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F2F1F7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#16141F" media="(prefers-color-scheme: dark)" />
     <title>Ça roule</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -14,17 +21,108 @@
     <link rel="stylesheet" href="/track.css" />
   </head>
   <body>
-    <div id="map"></div>
-    <section id="panel" aria-live="polite">
-      <h1 id="title">Loading…</h1>
-      <p id="status"></p>
-      <dl>
-        <div><dt>Start</dt><dd id="start">–</dd></div>
-        <div><dt>Distance</dt><dd id="distance">–</dd></div>
-        <div><dt>Avg speed</dt><dd id="speed">–</dd></div>
-        <div><dt>Last position</dt><dd id="last">–</dd></div>
-      </dl>
-    </section>
+    <!-- Icon sprite (Lucide-style strokes), used with <svg><use href="#i-…" /></svg>. -->
+    <svg class="sprite" aria-hidden="true">
+      <symbol id="i-pin" viewBox="0 0 24 24">
+        <path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0" />
+        <circle cx="12" cy="10" r="3" />
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 6v6l4 2" />
+      </symbol>
+      <symbol id="i-gauge" viewBox="0 0 24 24">
+        <path d="m12 14 4-4" />
+        <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+      </symbol>
+      <symbol id="i-bike" viewBox="0 0 24 24">
+        <circle cx="18.5" cy="17.5" r="3.5" />
+        <circle cx="5.5" cy="17.5" r="3.5" />
+        <circle cx="15" cy="5" r="1" />
+        <path d="M12 17.5V14l-3-3 4-3 2 3h2" />
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z" />
+        <path d="m9 12 2 2 4-4" />
+      </symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3" />
+        <path d="M12 9v4" />
+        <path d="M12 17h.01" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="m9 12 2 2 4-4" />
+      </symbol>
+      <symbol id="i-hourglass" viewBox="0 0 24 24">
+        <path d="M5 22h14M5 2h14M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2" />
+      </symbol>
+      <symbol id="i-offline" viewBox="0 0 24 24">
+        <path d="M12 20h.01M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2-1.5M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8a15 15 0 0 0-11.3-3.8M2 2l20 20" />
+      </symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24">
+        <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7" />
+      </symbol>
+    </svg>
+
+    <div class="page">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Ça roule">
+          <svg class="brand-mark" viewBox="0 0 64 40" aria-hidden="true">
+            <path class="brand-route" d="M8 32c6-14 14-16 20-8s14 8 20-6" />
+            <circle class="brand-start" cx="8" cy="32" r="5" />
+            <path class="brand-pin" d="M50 2a9 9 0 0 0-9 9c0 7 9 15 9 15s9-8 9-15a9 9 0 0 0-9-9z" />
+            <circle class="brand-pin-hole" cx="50" cy="11" r="3.4" />
+          </svg>
+          <span class="brand-name">ça roule</span>
+        </a>
+        <span class="tagline">Je roule. On garde le lien.</span>
+      </header>
+
+      <main>
+        <section class="card hero" aria-live="polite">
+          <div class="avatar" id="avatar" aria-hidden="true"></div>
+          <div class="hero-text">
+            <div class="hero-title">
+              <h1 id="title">Chargement…</h1>
+              <span class="badge" id="badge" hidden></span>
+            </div>
+            <p class="subtitle" id="subtitle"></p>
+          </div>
+        </section>
+
+        <section class="card stats" aria-label="Statistiques de la sortie">
+          <div class="stat">
+            <svg class="icon"><use href="#i-pin" /></svg>
+            <strong id="distance">–</strong>
+            <span>Distance</span>
+          </div>
+          <div class="stat">
+            <svg class="icon"><use href="#i-clock" /></svg>
+            <strong id="duration">–</strong>
+            <span>Durée</span>
+          </div>
+          <div class="stat">
+            <svg class="icon"><use href="#i-gauge" /></svg>
+            <strong id="speed">–</strong>
+            <span>Vitesse moy.</span>
+          </div>
+        </section>
+
+        <section class="card map-card">
+          <div id="map" role="region" aria-label="Carte de la sortie"></div>
+        </section>
+
+        <section class="status" id="status" data-kind="neutral" aria-live="polite">
+          <svg class="icon status-icon"><use id="status-icon" href="#i-hourglass" /></svg>
+          <div>
+            <strong id="status-title">Chargement de la sortie…</strong>
+            <span id="status-text"></span>
+          </div>
+        </section>
+      </main>
+    </div>
+
     <script
       src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="

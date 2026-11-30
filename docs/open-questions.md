@@ -18,16 +18,15 @@ Questions set aside while building the first simple version of the server. To be
 
 ## Tracking page
 
-- [ ] Page language: currently English ("Ride finished", "No news since…"). Should it be French for followers?
 - [ ] Average speed is over total time (including stops). Add the moving average?
 - [ ] Filtering thresholds (accuracy > 30 m, jumps > 80 km/h) to tune on real rides.
-- [ ] Leaflet is loaded from unpkg.com; OpenStreetMap tiles are used directly (their usage policy allows light use). Self-host Leaflet?
+- [ ] Leaflet is loaded from unpkg.com and the Manrope font from Google Fonts. Self-host them?
 - [ ] The map follows the cyclist on each refresh, even if the follower has moved/zoomed the map.
-- [ ] No favicon or page title with the cyclist's name.
 
 ## Admin and operations
 
 - [ ] Admin script uses `wrangler d1 execute`; deleting a user is not supported.
+- [ ] Deployment: the map uses Stadia Maps "OSM Bright" tiles, free and keyless on localhost only; before deploying, create a free Stadia Maps account and authorise the site's domain.
 - [ ] Deployment: the D1 `database_id` in `wrangler.jsonc` is a placeholder; create the remote database and fill it in before the first deploy.
 - [ ] No CI yet.
 - [ ] Old rides and batches are never deleted (purge story to come).
