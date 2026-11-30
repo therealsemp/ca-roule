@@ -1,16 +1,16 @@
 // Public tracking for followers: no account, the ride id in the URL is the secret.
 import { Hono } from "hono";
 import type { AppEnv } from "../models";
-import { listBatchesAfter } from "../repositories/batches";
-import { findRideWithCyclist } from "../repositories/rides";
+import { listBatchesAfter } from "../repositories/batch";
+import { findRideWithCyclist } from "../repositories/ride";
 
-export const viewRoutes = new Hono<AppEnv>();
+export const trackingRoutes = new Hono<AppEnv>();
 
 /** Tracking page (static HTML; its script reads the ride id from the URL). */
-viewRoutes.get("/s/:rideId", (c) => c.env.ASSETS.fetch(new URL("/track.html", c.req.url)));
+trackingRoutes.get("/s/:rideId", (c) => c.env.ASSETS.fetch(new URL("/track.html", c.req.url)));
 
 /** Ride state and the batches newer than `after` (a batch time), so the page only loads what it lacks. */
-viewRoutes.get("/api/view/:rideId", async (c) => {
+trackingRoutes.get("/api/view/:rideId", async (c) => {
   const ride = await findRideWithCyclist(c.env.DB, c.req.param("rideId"));
   if (!ride) return c.json({ error: "ride_not_found" }, 404);
 

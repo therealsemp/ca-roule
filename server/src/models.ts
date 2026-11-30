@@ -2,7 +2,10 @@
 
 export interface User {
   id: number;
-  name: string;
+  /** Identifies the user (admin commands, future Google sign-in). */
+  email: string;
+  /** Shown to followers. */
+  firstName: string;
 }
 
 export interface Ride {

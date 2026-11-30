@@ -4,7 +4,7 @@ Contract between the Android app and the server. All timestamps are milliseconds
 
 ## Authentication
 
-App routes require one of the user's API tokens, created with the admin script (`npm run admin`):
+App routes (`/api/users/…`, `/api/rides/…`) require one of the user's API tokens, created with the admin script (`npm run admin`):
 
 ```
 Authorization: Bearer <token>
@@ -41,11 +41,11 @@ The app must send its batches in chronological order, one at a time.
 
 ## App routes
 
-### `GET /api/me`
+### `GET /api/users/me`
 
-Checks the token ("Test connection" button).
+The current user. Used to check the token ("Test connection" button).
 
-`200 {"id": 1, "name": "Julien"}`
+`200 {"id": 1, "email": "julien@example.com", "firstName": "Julien"}`
 
 ### `POST /api/rides`
 

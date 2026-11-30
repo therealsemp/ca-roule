@@ -5,12 +5,12 @@ import { sha256Hex } from "../src/lib/crypto";
 const ALICE_TOKEN = "alice-token";
 const BOB_TOKEN = "bob-token";
 
-async function createUser(name: string, ...tokens: string[]): Promise<void> {
-  const user = await env.DB.prepare("INSERT INTO users (name, created_at) VALUES (?, ?) RETURNING id")
-    .bind(name, Date.now())
+async function createUser(firstName: string, ...tokens: string[]): Promise<void> {
+  const user = await env.DB.prepare("INSERT INTO user (email, first_name, created_at) VALUES (?, ?, ?) RETURNING id")
+    .bind(`${firstName.toLowerCase()}@example.com`, firstName, Date.now())
     .first<{ id: number }>();
   for (const token of tokens) {
-    await env.DB.prepare("INSERT INTO tokens (token_hash, user_id, created_at) VALUES (?, ?, ?)")
+    await env.DB.prepare("INSERT INTO token (token_hash, user_id, created_at) VALUES (?, ?, ?)")
       .bind(await sha256Hex(token), user!.id, Date.now())
       .run();
   }
@@ -51,31 +51,31 @@ const view = async (rideId: string, after?: number): Promise<View> =>
 const point = (t: number, acc: number | null = 5) => ({ t, lat: 45.0, lon: 5.0, acc });
 
 beforeEach(async () => {
-  await env.DB.batch(["batches", "rides", "tokens", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["batch", "ride", "token", "user"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   await createUser("Alice", ALICE_TOKEN);
   await createUser("Bob", BOB_TOKEN);
 });
 
 describe("authentication", () => {
   it("rejects requests without a token", async () => {
-    expect((await call("/api/me")).status).toBe(401);
+    expect((await call("/api/users/me")).status).toBe(401);
     expect((await call("/api/rides", { method: "POST" })).status).toBe(401);
   });
 
   it("rejects an unknown token", async () => {
-    expect((await call("/api/me", { token: "nope" })).status).toBe(401);
+    expect((await call("/api/users/me", { token: "nope" })).status).toBe(401);
   });
 
-  it("returns the current user on /api/me", async () => {
-    const res = await call("/api/me", { token: ALICE_TOKEN });
+  it("returns the current user on /api/users/me", async () => {
+    const res = await call("/api/users/me", { token: ALICE_TOKEN });
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ name: "Alice" });
+    expect(await res.json()).toEqual({ id: expect.any(Number), email: "alice@example.com", firstName: "Alice" });
   });
 
   it("accepts any of the user's tokens", async () => {
     await createUser("Carol", "carol-phone-1", "carol-phone-2");
     for (const token of ["carol-phone-1", "carol-phone-2"]) {
-      expect(await (await call("/api/me", { token })).json()).toMatchObject({ name: "Carol" });
+      expect(await (await call("/api/users/me", { token })).json()).toMatchObject({ firstName: "Carol" });
     }
   });
 });

@@ -1,23 +1,17 @@
-// API used by the Android app, authenticated with the user's API token.
+// Rides API used by the Android app, authenticated with the user's API token.
 import { Hono } from "hono";
 import { randomToken } from "../lib/crypto";
 import { parseBatchPoints } from "../lib/validation";
 import { requireUser } from "../middleware/auth";
 import type { AppEnv, Ride } from "../models";
-import { insertBatch } from "../repositories/batches";
-import { endRide, findRide, insertRide } from "../repositories/rides";
+import { insertBatch } from "../repositories/batch";
+import { endRide, findRide, insertRide } from "../repositories/ride";
 
-export const appRoutes = new Hono<AppEnv>();
+export const rideRoutes = new Hono<AppEnv>();
 
-appRoutes.use("*", requireUser);
+rideRoutes.use("*", requireUser);
 
-/** Checks the token (the app's "Test connection" button). */
-appRoutes.get("/me", (c) => {
-  const { id, name } = c.get("user");
-  return c.json({ id, name });
-});
-
-appRoutes.post("/rides", async (c) => {
+rideRoutes.post("/", async (c) => {
   const ride: Ride = {
     id: randomToken(16),
     userId: c.get("user").id,
@@ -29,7 +23,7 @@ appRoutes.post("/rides", async (c) => {
   return c.json({ id: ride.id, shareUrl, startedAt: ride.startedAt }, 201);
 });
 
-appRoutes.post("/rides/:id/batches", async (c) => {
+rideRoutes.post("/:id/batches", async (c) => {
   const ride = await findRide(c.env.DB, c.req.param("id"));
   if (!ride || ride.userId !== c.get("user").id) return c.json({ error: "ride_not_found" }, 404);
   if (ride.endedAt !== null) return c.json({ error: "ride_ended" }, 409);
@@ -43,7 +37,7 @@ appRoutes.post("/rides/:id/batches", async (c) => {
   return c.body(null, 204);
 });
 
-appRoutes.post("/rides/:id/stop", async (c) => {
+rideRoutes.post("/:id/stop", async (c) => {
   const ride = await findRide(c.env.DB, c.req.param("id"));
   if (!ride || ride.userId !== c.get("user").id) return c.json({ error: "ride_not_found" }, 404);
 

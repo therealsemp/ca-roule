@@ -8,7 +8,7 @@ flowchart LR
     Admin["Administrator<br/>profiles and tokens<br/>migrations, secrets"]
     subgraph CF["Cloudflare (free tier)"]
         Worker["Worker (Hono, TS)<br/>API and tracking page<br/>batch storage"]
-        D1[("D1 (SQLite)<br/>users, tokens, rides, batches<br/>private binding env.DB")]
+        D1[("D1 (SQLite)<br/>user, token, ride, batch<br/>private binding env.DB")]
     end
     Mail["Resend or Brevo<br/>e-mail at start"]
     Viewer["Follower's browser<br/>Leaflet + stats computation<br/>refreshes every 30 s"]
@@ -36,10 +36,10 @@ The app pushes its batches to the Worker; every 30 s the follower's browser fetc
 
 | Table | Main columns | Notes |
 | --- | --- | --- |
-| users | id, name, created_at | Created with the admin script |
-| tokens | token_hash, user_id, created_at | API tokens (SHA-256 hashes); several per user allowed |
-| rides | id, user_id, started_at, ended_at | id = 128 random bits, also the share link; empty ended_at = in progress |
-| batches | ride_id, t, received_at, points (JSON: `{t, lat, lon, acc}` per point) | Primary key (ride_id, t), t = time of the first point; one row per upload |
+| user | id, email, first_name, created_at | Created with the admin script; email identifies the user, first_name is shown to followers |
+| token | token_hash, user_id, created_at | API tokens (SHA-256 hashes); several per user allowed |
+| ride | id, user_id, started_at, ended_at | id = 128 random bits, also the share link; empty ended_at = in progress |
+| batch | ride_id, t, received_at, points (JSON: `{t, lat, lon, acc}` per point) | Primary key (ride_id, t), t = time of the first point; one row per upload |
 
 Planned (not built yet): closing forgotten rides (US10) and purging old rides (US13) with a Cron Trigger.
 
@@ -49,7 +49,7 @@ Reference: [api.md](api.md).
 
 | Method | Route | Auth | Purpose |
 | --- | --- | --- | --- |
-| GET | /api/me | API token | Tests the connection from the app |
+| GET | /api/users/me | API token | Current user; tests the connection from the app |
 | POST | /api/rides | API token | Starts a ride, returns its id and tracking URL |
 | POST | /api/rides/:id/batches | API token | Receives a batch of points |
 | POST | /api/rides/:id/stop | API token | Ends the ride |
