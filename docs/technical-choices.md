@@ -15,7 +15,7 @@ Chosen stack: Cloudflare Workers + D1 on the server, Leaflet on the tracking pag
 | Android networking | Retrofit or Ktor client, kotlinx.serialization | Standard and lightweight | OkHttp alone |
 | Token storage | EncryptedSharedPreferences or Keystore | Token encrypted at rest | — |
 | E-mail | Resend or Brevo, called over HTTP from the Worker | Free tiers far beyond a few e-mails per week | Android share only (US5) |
-| Scheduled tasks | Cloudflare Cron Trigger | Closing forgotten sessions and purging after 7 days | — |
+| Scheduled tasks | Cloudflare Cron Trigger | Closing forgotten rides and purging after 7 days | — |
 | Tooling | Wrangler (local dev, D1 migrations, secrets, deployment), Vitest | Full local dev with a local D1 | — |
 
 ## Cloudflare free tier limits (to double-check at project start)

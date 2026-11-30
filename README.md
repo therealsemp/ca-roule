@@ -13,7 +13,7 @@ Requires Node.js 24+.
 ```sh
 cd server
 npm install
-npm run db:migrate                 # create the local D1 database
+npm run db:migrate                 # create the local D1 database (stored in server/.wrangler/)
 npm run admin -- create-user Julien   # prints the user's token once
 npm run dev                        # http://localhost:8787
 ```

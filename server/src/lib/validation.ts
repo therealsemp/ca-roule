@@ -1,0 +1,41 @@
+import type { TrackPoint } from "../models";
+
+export const MAX_POINTS_PER_BATCH = 1000;
+
+/** Validates the points of a batch sent by the app. Returns the points, or an error message. */
+export function parseBatchPoints(body: unknown): TrackPoint[] | string {
+  if (typeof body !== "object" || body === null) return "body must be a JSON object";
+  const { points } = body as Record<string, unknown>;
+
+  if (!Array.isArray(points) || points.length === 0) return "points must be a non-empty array";
+  if (points.length > MAX_POINTS_PER_BATCH) return `points must contain at most ${MAX_POINTS_PER_BATCH} items`;
+
+  const parsed: TrackPoint[] = [];
+  for (const [i, p] of points.entries()) {
+    const point = parsePoint(p);
+    if (!point) return `points[${i}] must be {t, lat, lon, acc} with valid values`;
+    parsed.push(point);
+  }
+  return parsed;
+}
+
+/** Keeps only the known fields, so unexpected data is never stored. */
+function parsePoint(p: unknown): TrackPoint | null {
+  if (typeof p !== "object" || p === null) return null;
+  const { t, lat, lon, acc = null } = p as Record<string, unknown>;
+  const valid =
+    Number.isSafeInteger(t) &&
+    (t as number) > 0 &&
+    isFiniteNumber(lat) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    isFiniteNumber(lon) &&
+    lon >= -180 &&
+    lon <= 180 &&
+    (acc === null || (isFiniteNumber(acc) && acc >= 0));
+  return valid ? { t: t as number, lat: lat as number, lon: lon as number, acc: acc as number | null } : null;
+}
+
+function isFiniteNumber(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v);
+}

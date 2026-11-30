@@ -6,7 +6,7 @@ Guiding principle: simple tracking to reassure loved ones, not a sports platform
 
 ## What the service must do
 
-- Start and stop a tracking session from the phone.
+- Start and stop ride tracking from the phone.
 - Show the track, current position, start time, distance covered and average speed live.
 - Automatically notify contacts by e-mail at start, with the tracking link.
 - Automatically delete a ride's data a few days after it ends.

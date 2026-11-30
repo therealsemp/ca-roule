@@ -6,5 +6,5 @@ As an administrator, I want a ride's data to be deleted automatically 7 days aft
 
 ## Acceptance criteria
 
-- A daily Cron Trigger deletes the session and its batches.
+- A daily Cron Trigger deletes the ride and its batches.
 - The tracking link then shows "This ride is no longer available".

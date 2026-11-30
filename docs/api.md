@@ -4,7 +4,7 @@ Contract between the Android app and the server. All timestamps are milliseconds
 
 ## Authentication
 
-App routes require the user's personal token, created with the admin script (`npm run admin`):
+App routes require one of the user's API tokens, created with the admin script (`npm run admin`):
 
 ```
 Authorization: Bearer <token>
@@ -12,22 +12,32 @@ Authorization: Bearer <token>
 
 A missing or unknown token returns `401 {"error": "unauthorized"}`.
 
-Public routes (`/s/…`, `/api/view/…`) are authenticated by the share token in the URL.
+Public routes (`/s/…`, `/api/view/…`) need no token: the ride id in the URL is random and unguessable (128 bits), it acts as the secret.
 
-## Point format
+## TrackPoint
 
-A point is a JSON array of four values:
+A GPS fix, as a JSON object:
 
-```
-[timestamp, latitude, longitude, accuracy]
+```json
+{ "t": 1764264003000, "lat": 45.0001, "lon": 5.0002, "acc": 4.5 }
 ```
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| timestamp | integer | ms since epoch, > 0 |
-| latitude | number | -90 to 90 |
-| longitude | number | -180 to 180 |
-| accuracy | number or null | metres, ≥ 0; null if unknown |
+| `t` | integer | Time of the fix, ms since epoch, > 0 |
+| `lat` | number | Latitude, -90 to 90 |
+| `lon` | number | Longitude, -180 to 180 |
+| `acc` | number, null or absent | Horizontal accuracy radius in metres, ≥ 0; null or absent if unknown |
+
+Unknown fields are ignored and not stored, so new optional fields can be added without breaking older servers.
+
+## Batch
+
+Points are uploaded in batches (about every 30 s). A batch is identified within its ride by **the time of its earliest point** (`t`):
+- resending a batch after a network error is harmless: a batch with the same `t` is already stored, the resend is ignored;
+- the tracking page reads "the batches after time X".
+
+The app must send its batches in chronological order, one at a time.
 
 ## App routes
 
@@ -37,55 +47,55 @@ Checks the token ("Test connection" button).
 
 `200 {"id": 1, "name": "Julien"}`
 
-### `POST /api/sessions`
+### `POST /api/rides`
 
 Starts a ride. No body.
 
 `201`
 ```json
-{ "id": "3f2c…-uuid", "shareUrl": "https://…/s/9JC994w0PC47oY8OuLjiMQ", "startedAt": 1764264000000 }
+{ "id": "9JC994w0PC47oY8OuLjiMQ", "shareUrl": "https://…/s/9JC994w0PC47oY8OuLjiMQ", "startedAt": 1764264000000 }
 ```
 
 `shareUrl` is the link to send to followers.
 
-### `POST /api/sessions/:id/batches`
+### `POST /api/rides/:id/batches`
 
-Sends a batch of points. The app numbers its batches from 0 (`seq`).
+Sends a batch of 1 to 1000 points.
 
 ```json
-{ "seq": 0, "points": [[1764264003000, 45.0001, 5.0002, 4.5], [1764264006000, 45.0003, 5.0004, null]] }
+{ "points": [{ "t": 1764264003000, "lat": 45.0001, "lon": 5.0002, "acc": 4.5 }, { "t": 1764264006000, "lat": 45.0003, "lon": 5.0004, "acc": null }] }
 ```
 
 | Response | Meaning |
 | --- | --- |
-| `204` | Stored. Resending a batch with an already stored `seq` also returns `204` and keeps the first version, so the app can safely retry. |
-| `400 {"error": "invalid_batch", "message": "…"}` | Body invalid (1 to 1000 points per batch). |
-| `404 {"error": "session_not_found"}` | Unknown session, or session of another user. |
-| `409 {"error": "session_ended"}` | The session is already stopped. |
+| `204` | Stored, or already stored (resend). |
+| `400 {"error": "invalid_batch", "message": "…"}` | Body invalid. |
+| `404 {"error": "ride_not_found"}` | Unknown ride, or ride of another user. |
+| `409 {"error": "ride_ended"}` | The ride is already stopped. |
 
-### `POST /api/sessions/:id/stop`
+### `POST /api/rides/:id/stop`
 
-Ends the ride. No body. Stopping an already stopped session is harmless and returns the original end time.
+Ends the ride. No body. Stopping an already stopped ride is harmless and returns the original end time.
 
 `200 {"id": "…", "endedAt": 1764270000000}` — `404` as above.
 
 ## Public routes
 
-### `GET /s/:shareToken`
+### `GET /s/:rideId`
 
 Tracking page (HTML). It polls the route below every 30 s and computes the stats in the browser.
 
-### `GET /api/view/:shareToken?after=<seq>`
+### `GET /api/view/:rideId?after=<t>`
 
-Session state and the batches with `seq` greater than `after` (all batches if omitted).
+Ride state and the batches whose `t` is greater than `after` (all batches if omitted), oldest first.
 
 ```json
 {
   "cyclist": "Julien",
   "startedAt": 1764264000000,
   "endedAt": null,
-  "batches": [{ "seq": 0, "points": [[1764264003000, 45.0001, 5.0002, 4.5]] }]
+  "batches": [{ "t": 1764264003000, "points": [{ "t": 1764264003000, "lat": 45.0001, "lon": 5.0002, "acc": 4.5 }] }]
 }
 ```
 
-`endedAt` is `null` while the ride is in progress. Unknown share token: `404 {"error": "session_not_found"}`.
+`endedAt` is `null` while the ride is in progress. Unknown ride: `404 {"error": "ride_not_found"}`.

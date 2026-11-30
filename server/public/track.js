@@ -4,7 +4,7 @@ import { computeStats } from "./stats.js";
 const REFRESH_MS = 30_000;
 const STALE_AFTER_MS = 5 * 60_000;
 
-const shareToken = location.pathname.split("/").pop();
+const rideId = location.pathname.split("/").pop();
 const el = (id) => document.getElementById(id);
 
 const map = L.map("map");
@@ -18,7 +18,7 @@ const track = L.polyline([], { color: getComputedStyle(document.documentElement)
 const marker = L.circleMarker([0, 0], { radius: 8, weight: 3, fillOpacity: 1 });
 
 let rawPoints = [];
-let lastSeq = -1;
+let lastBatchT = 0;
 let session = null;
 let fitted = false;
 let timer = null;
@@ -40,12 +40,12 @@ function setStatus(text, kind = "") {
 function render() {
   const stats = computeStats(rawPoints);
   el("title").textContent = `${session.cyclist}'s ride`;
-  el("start").textContent = formatTime(stats.firstTs ?? session.startedAt);
+  el("start").textContent = formatTime(stats.firstT ?? session.startedAt);
   el("distance").textContent = `${(stats.distanceM / 1000).toFixed(1)} km`;
   el("speed").textContent = stats.avgSpeedKmh === null ? "–" : `${stats.avgSpeedKmh.toFixed(1)} km/h`;
-  el("last").textContent = stats.lastTs === null ? "–" : formatAge(Date.now() - stats.lastTs);
+  el("last").textContent = stats.lastT === null ? "–" : formatAge(Date.now() - stats.lastT);
 
-  const latLngs = stats.points.map(([, lat, lon]) => [lat, lon]);
+  const latLngs = stats.points.map((p) => [p.lat, p.lon]);
   track.setLatLngs(latLngs);
   if (latLngs.length > 0) {
     marker.setLatLng(latLngs.at(-1)).addTo(map);
@@ -59,10 +59,10 @@ function render() {
 
   if (session.endedAt !== null) {
     setStatus(`Ride finished at ${formatTime(session.endedAt)}`, "done");
-  } else if (stats.lastTs === null) {
+  } else if (stats.lastT === null) {
     setStatus("Waiting for the first position…");
-  } else if (Date.now() - stats.lastTs > STALE_AFTER_MS) {
-    setStatus(`No news since ${formatTime(stats.lastTs)}`, "warn");
+  } else if (Date.now() - stats.lastT > STALE_AFTER_MS) {
+    setStatus(`No news since ${formatTime(stats.lastT)}`, "warn");
   } else {
     setStatus("");
   }
@@ -70,7 +70,7 @@ function render() {
 
 async function refresh() {
   try {
-    const res = await fetch(`/api/view/${encodeURIComponent(shareToken)}?after=${lastSeq}`);
+    const res = await fetch(`/api/view/${encodeURIComponent(rideId)}?after=${lastBatchT}`);
     if (res.status === 404) {
       el("title").textContent = "This ride is not available";
       setStatus("");
@@ -82,10 +82,10 @@ async function refresh() {
     session = data;
     for (const batch of data.batches) {
       rawPoints.push(...batch.points);
-      lastSeq = Math.max(lastSeq, batch.seq);
+      lastBatchT = Math.max(lastBatchT, batch.t);
     }
     // Batches can arrive out of order after a network drop: keep points sorted by time.
-    rawPoints.sort((a, b) => a[0] - b[0]);
+    rawPoints.sort((a, b) => a.t - b.t);
     render();
     if (data.endedAt !== null) stop();
   } catch (err) {
