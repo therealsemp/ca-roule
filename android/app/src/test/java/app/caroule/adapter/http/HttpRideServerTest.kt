@@ -53,13 +53,13 @@ class HttpRideServerTest {
     }
 
     @Test
-    fun `sendPacket posts the points as JSON objects`() = runTest {
+    fun `sendTrackPointPacket posts the points as JSON objects`() = runTest {
         respond(204)
-        assertEquals(SendResult.ACCEPTED, client.sendPacket("abc", packet))
+        assertEquals(SendResult.ACCEPTED, client.sendTrackPointPacket("abc", packet))
         val request = server.takeRequest()
-        assertEquals("/api/rides/abc/packets", request.target)
+        assertEquals("/api/rides/abc/track-point-packets", request.target)
         assertEquals(
-            """{"points":[{"t":1000,"lat":45.5,"lon":5.25,"acc":4.0},{"t":2000,"lat":-12.0,"lon":170.0,"acc":null}]}""",
+            """{"p":[{"t":1000,"lat":45.5,"lon":5.25,"acc":4.0},{"t":2000,"lat":-12.0,"lon":170.0,"acc":null}]}""",
             request.body?.utf8(),
         )
     }
@@ -72,19 +72,19 @@ class HttpRideServerTest {
     }
 
     @Test
-    fun `sendPacket reports final refusals as rejected`() = runTest {
+    fun `sendTrackPointPacket reports final refusals as rejected`() = runTest {
         for (code in listOf(400, 404, 409)) {
             respond(code, """{"error":"x"}""")
-            assertEquals(SendResult.REJECTED, client.sendPacket("abc", packet))
+            assertEquals(SendResult.REJECTED, client.sendTrackPointPacket("abc", packet))
         }
     }
 
     @Test
-    fun `sendPacket throws on errors worth retrying`() = runTest {
+    fun `sendTrackPointPacket throws on errors worth retrying`() = runTest {
         for (code in listOf(401, 500)) {
             respond(code)
             try {
-                client.sendPacket("abc", packet)
+                client.sendTrackPointPacket("abc", packet)
                 fail("expected HttpException for $code")
             } catch (e: HttpException) {
                 assertEquals(code, e.status)

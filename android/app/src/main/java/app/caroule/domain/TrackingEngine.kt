@@ -6,7 +6,7 @@ import app.caroule.domain.model.TrackPoint
 import app.caroule.domain.model.TrackingProblem
 import app.caroule.domain.model.TrackingStatus
 import app.caroule.domain.model.TrackingStatus.Phase
-import app.caroule.domain.port.PacketQueue
+import app.caroule.domain.port.TrackPointPacketQueue
 import app.caroule.domain.port.RideServer
 import app.caroule.domain.port.RideStore
 import java.io.IOException
@@ -25,7 +25,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class TrackingEngine(
     private val server: RideServer,
-    private val queue: PacketQueue,
+    private val queue: TrackPointPacketQueue,
     private val store: RideStore,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
@@ -62,7 +62,7 @@ class TrackingEngine(
     /** Picks up the ride in progress after the app process was restarted. Returns null if there is none. */
     fun resume(): ActiveRide? {
         val ride = store.load() ?: return null
-        _status.update { it.copy(phase = Phase.TRACKING, shareUrl = ride.shareUrl, pendingPackets = queue.size()) }
+        _status.update { it.copy(phase = Phase.TRACKING, shareUrl = ride.shareUrl, pendingTrackPointPackets = queue.size()) }
         return ride
     }
 
@@ -77,13 +77,13 @@ class TrackingEngine(
 
     /** Moves the buffered points into a new queued packet, then sends everything queued. */
     suspend fun tick(): FlushResult = mutex.withLock {
-        cutPacket()
+        cutTrackPointPacket()
         val result = flush()
         _status.update {
             when (result) {
-                FlushResult.Done -> it.copy(pendingPackets = 0, lastSentAt = clock(), problem = null)
+                FlushResult.Done -> it.copy(pendingTrackPointPackets = 0, lastSentAt = clock(), problem = null)
                 is FlushResult.Failed ->
-                    it.copy(pendingPackets = queue.size(), problem = TrackingProblem.SendFailed(result.error.message))
+                    it.copy(pendingTrackPointPackets = queue.size(), problem = TrackingProblem.SendFailed(result.error.message))
             }
         }
         result
@@ -98,7 +98,7 @@ class TrackingEngine(
         return mutex.withLock {
             var result: FlushResult = FlushResult.Done
             store.load()?.let { ride ->
-                cutPacket()
+                cutTrackPointPacket()
                 result = flush()
                 try {
                     server.stopRide(ride.id)
@@ -124,7 +124,7 @@ class TrackingEngine(
         }
     }
 
-    private fun cutPacket() {
+    private fun cutTrackPointPacket() {
         if (store.load() == null) return
         val points = synchronized(buffer) { buffer.toList().also { buffer.clear() } }
         if (points.isNotEmpty()) queue.add(TrackPointPacket(points))
@@ -137,7 +137,7 @@ class TrackingEngine(
             val packet = queue.oldest() ?: return FlushResult.Done
             try {
                 // Accepted or rejected for good (SendResult): in both cases the packet leaves the queue.
-                server.sendPacket(ride.id, packet)
+                server.sendTrackPointPacket(ride.id, packet)
             } catch (e: IOException) {
                 return FlushResult.Failed(e)
             }

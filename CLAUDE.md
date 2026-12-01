@@ -4,6 +4,9 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
 
 ## Working agreements
 
+- Naming: full, explicit names everywhere in code, SQL and URLs (`TrackPointPacket`, table `track_point_packet`,
+  `/track-point-packets`). Only JSON attribute names that repeat per item, in API payloads and stored JSON, are
+  minimal to save space (`t`, `lat`, `lon`, `acc`, `p`); one-off JSON fields (`startedAt`) stay readable.
 - Build the simplest version first. Questions and doubts go to `docs/open-questions.md` instead of being solved upfront.
 - Docs, code, comments and commit messages are in English.
 - One user story per file in `docs/stories/`; `docs/api.md` is the single reference for the API contract — update it with any API change.
@@ -15,12 +18,13 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
   `src/routes/` one file per URL resource (`users.ts`, `rides.ts`; `tracking.ts` for the public page);
   `src/middleware/`; `src/repositories/` the SQL, one file per table, mapping snake_case rows to camelCase models;
   `src/lib/` helpers.
-- Naming: SQL tables are singular (`user`, `token`, `ride`, `packet`); URL resources are plural (`/api/rides`).
+- Naming: SQL tables are singular (`user`, `token`, `ride`, `track_point_packet`); URL resources are plural (`/api/rides`).
 - Vocabulary: a **ride** (never "session"); a ride's random id is also its share link. Points are `TrackPoint`
   objects `{t, lat, lon, acc}`, uploaded in **packets** (`TrackPointPacket`, never "batch"); a packet is identified
   by the time of its earliest point.
 - `npm test` (Vitest in the Workers runtime), `npm run typecheck`, `npm run dev`.
-- Schema changes: new file in `server/migrations/`, never edit an applied one. Run `npm run types` after changing `wrangler.jsonc`.
+- Schema changes: nothing is deployed yet, so edit `server/migrations/0001_init.sql` in place (developers reset their
+  local database). After the first deploy: new file in `server/migrations/`, never edit an applied one. Run `npm run types` after changing `wrangler.jsonc`.
 - Design rule: the server stores and serves raw packets, the tracking page (`server/public/`) computes the stats. Stats logic lives in `public/stats.js` and is unit-tested.
 - Timestamps are epoch milliseconds everywhere. User tokens are stored as SHA-256 hashes only.
 - Admin: `npm run admin -- create-user <email> <first name>|rotate-token <email>|list-users` (`--remote` for production).

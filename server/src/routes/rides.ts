@@ -1,10 +1,10 @@
 // Rides API used by the Android app, authenticated with the user's API token.
 import { Hono } from "hono";
 import { randomToken } from "../lib/crypto";
-import { parsePacketPoints } from "../lib/validation";
+import { parseTrackPointPacket } from "../lib/validation";
 import { requireUser } from "../middleware/auth";
 import type { AppEnv, Ride } from "../models";
-import { insertPacket } from "../repositories/packet";
+import { insertTrackPointPacket } from "../repositories/track-point-packet";
 import { endRide, findRide, insertRide } from "../repositories/ride";
 
 export const rideRoutes = new Hono<AppEnv>();
@@ -23,17 +23,17 @@ rideRoutes.post("/", async (c) => {
   return c.json({ id: ride.id, shareUrl, startedAt: ride.startedAt }, 201);
 });
 
-rideRoutes.post("/:id/packets", async (c) => {
+rideRoutes.post("/:id/track-point-packets", async (c) => {
   const ride = await findRide(c.env.DB, c.req.param("id"));
   if (!ride || ride.userId !== c.get("user").id) return c.json({ error: "ride_not_found" }, 404);
   if (ride.endedAt !== null) return c.json({ error: "ride_ended" }, 409);
 
   const body = await c.req.json().catch(() => null);
-  const points = parsePacketPoints(body);
-  if (typeof points === "string") return c.json({ error: "invalid_packet", message: points }, 400);
+  const points = parseTrackPointPacket(body);
+  if (typeof points === "string") return c.json({ error: "invalid_track_point_packet", message: points }, 400);
 
   const t = Math.min(...points.map((p) => p.t));
-  await insertPacket(c.env.DB, ride.id, { t, points }, Date.now());
+  await insertTrackPointPacket(c.env.DB, ride.id, { t, points }, Date.now());
   return c.body(null, 204);
 });
 

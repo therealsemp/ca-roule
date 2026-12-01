@@ -2,6 +2,8 @@
 
 Contract between the Android app and the server. All timestamps are milliseconds since the Unix epoch (UTC).
 
+JSON attribute names that repeat for every item (points, packets) are kept as short as possible to save space: `t`, `lat`, `lon`, `acc`, `p`. Fields sent once (`startedAt`, `shareUrl`…) keep readable names. Code, SQL and URLs use full names (`TrackPointPacket`, `track_point_packet`, `/track-point-packets`).
+
 ## Authentication
 
 App routes (`/api/users/…`, `/api/rides/…`) require one of the user's API tokens, created with the admin script (`npm run admin`):
@@ -39,6 +41,8 @@ Points are uploaded in packets (about every 30 s). A packet is identified within
 
 The app must send its packets in chronological order, one at a time.
 
+As JSON, a packet is `{"p": [TrackPoint, …]}`: `p` holds its points (JSON names are kept short, see below).
+
 ## App routes
 
 ### `GET /api/users/me`
@@ -58,18 +62,18 @@ Starts a ride. No body.
 
 `shareUrl` is the link to send to followers.
 
-### `POST /api/rides/:id/packets`
+### `POST /api/rides/:id/track-point-packets`
 
 Sends a packet of 1 to 1000 points.
 
 ```json
-{ "points": [{ "t": 1764264003000, "lat": 45.0001, "lon": 5.0002, "acc": 4.5 }, { "t": 1764264006000, "lat": 45.0003, "lon": 5.0004, "acc": null }] }
+{ "p": [{ "t": 1764264003000, "lat": 45.0001, "lon": 5.0002, "acc": 4.5 }, { "t": 1764264006000, "lat": 45.0003, "lon": 5.0004, "acc": null }] }
 ```
 
 | Response | Meaning |
 | --- | --- |
 | `204` | Stored, or already stored (resend). |
-| `400 {"error": "invalid_packet", "message": "…"}` | Body invalid. |
+| `400 {"error": "invalid_track_point_packet", "message": "…"}` | Body invalid. |
 | `404 {"error": "ride_not_found"}` | Unknown ride, or ride of another user. |
 | `409 {"error": "ride_ended"}` | The ride is already stopped. |
 
@@ -94,7 +98,7 @@ Ride state and the packets whose `t` is greater than `after` (all packets if omi
   "cyclist": "Julien",
   "startedAt": 1764264000000,
   "endedAt": null,
-  "packets": [{ "t": 1764264003000, "points": [{ "t": 1764264003000, "lat": 45.0001, "lon": 5.0002, "acc": 4.5 }] }]
+  "packets": [{ "t": 1764264003000, "p": [{ "t": 1764264003000, "lat": 45.0001, "lon": 5.0002, "acc": 4.5 }] }]
 }
 ```
 

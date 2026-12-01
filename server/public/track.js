@@ -52,7 +52,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyMapTh
 // --- State -----------------------------------------------------------------------------------
 
 const rawPoints = [];
-let lastPacketT = 0;
+let lastTrackPointPacketT = 0;
 let ride = null;
 let stats = null;
 let fitted = false;
@@ -132,7 +132,7 @@ let clockTimer = null;
 
 async function refresh() {
   try {
-    const res = await fetch(`/api/view/${encodeURIComponent(rideId)}?after=${lastPacketT}`);
+    const res = await fetch(`/api/view/${encodeURIComponent(rideId)}?after=${lastTrackPointPacketT}`);
     if (res.status === 404) {
       stopTimers();
       renderUnavailable();
@@ -144,8 +144,8 @@ async function refresh() {
     connectionError = false;
     ride = data;
     for (const packet of data.packets) {
-      rawPoints.push(...packet.points);
-      lastPacketT = Math.max(lastPacketT, packet.t);
+      rawPoints.push(...packet.p);
+      lastTrackPointPacketT = Math.max(lastTrackPointPacketT, packet.t);
     }
     // Keep points sorted by time, whatever the order packets arrived in.
     rawPoints.sort((a, b) => a.t - b.t);

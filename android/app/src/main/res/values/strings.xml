@@ -11,7 +11,7 @@
         <item quantity="one">%d point recorded</item>
         <item quantity="other">%d points recorded</item>
     </plurals>
-    <plurals name="tracking_packets_waiting">
+    <plurals name="tracking_track_point_packets_waiting">
         <item quantity="one">%d packet waiting for network</item>
         <item quantity="other">%d packets waiting for network</item>
     </plurals>
@@ -47,7 +47,7 @@
         <item quantity="one">%d point</item>
         <item quantity="other">%d points</item>
     </plurals>
-    <plurals name="notification_packets_waiting">
+    <plurals name="notification_track_point_packets_waiting">
         <item quantity="one">%d packet waiting for network</item>
         <item quantity="other">%d packets waiting for network</item>
     </plurals>

@@ -19,7 +19,7 @@ interface TrackPoint {
   acc: number | null;
 }
 
-const PACKET_SPAN_MS = 30_000;
+const TRACK_POINT_PACKET_SPAN_MS = 30_000;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -53,11 +53,11 @@ function parseGpx(xml: string): TrackPoint[] {
   return points;
 }
 
-function toPackets(points: TrackPoint[]): TrackPoint[][] {
+function toTrackPointPackets(points: TrackPoint[]): TrackPoint[][] {
   const packets: TrackPoint[][] = [];
   for (const p of points) {
     const current = packets.at(-1);
-    if (current && p.t - current[0]!.t < PACKET_SPAN_MS) current.push(p);
+    if (current && p.t - current[0]!.t < TRACK_POINT_PACKET_SPAN_MS) current.push(p);
     else packets.push([p]);
   }
   return packets;
@@ -79,11 +79,11 @@ if (gpxPoints.length === 0) {
   process.exit(1);
 }
 const shift = Date.now() - gpxPoints[0]!.t;
-const packets = toPackets(gpxPoints.map((p) => ({ ...p, t: p.t + shift })));
+const packets = toTrackPointPackets(gpxPoints.map((p) => ({ ...p, t: p.t + shift })));
 
 const ride = (await (await api("/api/rides")).json()) as { id: string; shareUrl: string };
 console.log(`Ride ${ride.id}\nTracking page: ${ride.shareUrl}\n`);
-console.log(`${gpxPoints.length} points in ${packets.length} packets, one every ${PACKET_SPAN_MS / 1000 / speed} s`);
+console.log(`${gpxPoints.length} points in ${packets.length} packets, one every ${TRACK_POINT_PACKET_SPAN_MS / 1000 / speed} s`);
 
 // First Ctrl+C: interrupt the replay (the packet being sent is finished first). Second one: quit at once.
 const interrupt = new AbortController();
@@ -93,12 +93,12 @@ process.on("SIGINT", () => {
 });
 
 for (const [i, points] of packets.entries()) {
-  if (i > 0) await sleep(PACKET_SPAN_MS / speed, undefined, { signal: interrupt.signal }).catch(() => {});
+  if (i > 0) await sleep(TRACK_POINT_PACKET_SPAN_MS / speed, undefined, { signal: interrupt.signal }).catch(() => {});
   if (interrupt.signal.aborted) {
     console.log(`\nInterrupted after ${i}/${packets.length} packets.`);
     break;
   }
-  await api(`/api/rides/${ride.id}/packets`, { points });
+  await api(`/api/rides/${ride.id}/track-point-packets`, { p: points });
   console.log(`  packet ${i + 1}/${packets.length} sent (${points.length} points)`);
 }
 

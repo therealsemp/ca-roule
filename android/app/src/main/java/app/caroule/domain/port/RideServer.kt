@@ -12,7 +12,7 @@ interface RideServer {
     suspend fun createRide(): ActiveRide
 
     /** Throws [IOException] when the packet should be retried later (network error, server error, bad token). */
-    suspend fun sendPacket(rideId: String, packet: TrackPointPacket): SendResult
+    suspend fun sendTrackPointPacket(rideId: String, packet: TrackPointPacket): SendResult
 
     suspend fun stopRide(rideId: String)
 }

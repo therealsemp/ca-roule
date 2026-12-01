@@ -7,7 +7,7 @@ import app.caroule.domain.model.TrackingProblem
 import app.caroule.domain.model.TrackingStatus
 import app.caroule.domain.model.TrackingStatus.Phase
 import app.caroule.domain.model.User
-import app.caroule.domain.port.PacketQueue
+import app.caroule.domain.port.TrackPointPacketQueue
 import app.caroule.domain.port.RideServer
 import app.caroule.domain.port.RideStore
 import app.caroule.domain.port.SendResult
@@ -23,7 +23,7 @@ class TrackingEngineTest {
     private val api = FakeRideServer()
     private val store = MemoryRideStore()
     private var now = 1_000L
-    private val engine = TrackingEngine(api, MemoryPacketQueue(), store, clock = { now })
+    private val engine = TrackingEngine(api, MemoryTrackPointPacketQueue(), store, clock = { now })
     private fun point(t: Long) = TrackPoint(t, 45.0, 5.0, 5.0)
 
     @Test
@@ -66,7 +66,7 @@ class TrackingEngineTest {
         engine.addPoint(point(2))
         engine.tick()
         engine.status.value.let {
-            assertEquals(2, it.pendingPackets)
+            assertEquals(2, it.pendingTrackPointPackets)
             assertEquals(TrackingProblem.SendFailed("offline"), it.problem)
             assertNull(it.lastSentAt)
         }
@@ -74,7 +74,7 @@ class TrackingEngineTest {
         api.online = true
         engine.tick()
         engine.status.value.let {
-            assertEquals(0, it.pendingPackets)
+            assertEquals(0, it.pendingTrackPointPackets)
             assertNull(it.problem)
         }
     }
@@ -116,7 +116,7 @@ class TrackingEngineTest {
         engine.tick()
 
         assertEquals(listOf(listOf(1L, 2L), listOf(3L)), api.sentTimes())
-        assertEquals(0, engine.status.value.pendingPackets)
+        assertEquals(0, engine.status.value.pendingTrackPointPackets)
     }
 
     @Test
@@ -134,13 +134,13 @@ class TrackingEngineTest {
         assertTrue(engine.tick() is FlushResult.Failed)
         engine.addPoint(point(2))
         engine.tick()
-        assertEquals(2, engine.status.value.pendingPackets)
+        assertEquals(2, engine.status.value.pendingTrackPointPackets)
 
         api.online = true
         engine.addPoint(point(3))
         assertEquals(FlushResult.Done, engine.tick())
         assertEquals(listOf(1L, 2L, 3L), api.sent.map { it.t })
-        assertEquals(0, engine.status.value.pendingPackets)
+        assertEquals(0, engine.status.value.pendingTrackPointPackets)
     }
 
     @Test
@@ -149,7 +149,7 @@ class TrackingEngineTest {
         api.reject = true
         engine.addPoint(point(1))
         assertEquals(FlushResult.Done, engine.tick())
-        assertEquals(0, engine.status.value.pendingPackets)
+        assertEquals(0, engine.status.value.pendingTrackPointPackets)
     }
 
     @Test
@@ -171,7 +171,7 @@ class TrackingEngineTest {
         assertNull(engine.ride)
         assertEquals(TrackingProblem.StopFailed("offline"), engine.status.value.problem)
         assertEquals(Phase.IDLE, engine.status.value.phase)
-        assertEquals(0, engine.status.value.pendingPackets)
+        assertEquals(0, engine.status.value.pendingTrackPointPackets)
     }
 
     @Test
@@ -186,7 +186,7 @@ class TrackingEngineTest {
         engine.addPoint(point(1))
         engine.tick()
 
-        val restarted = TrackingEngine(api, MemoryPacketQueue(), store)
+        val restarted = TrackingEngine(api, MemoryTrackPointPacketQueue(), store)
         assertEquals(ActiveRide("r1", "https://x/s/r1"), restarted.resume())
         assertEquals(Phase.TRACKING, restarted.status.value.phase)
         restarted.addPoint(point(2))
@@ -219,7 +219,7 @@ private class FakeRideServer : RideServer {
         return ActiveRide("r1", "https://x/s/r1")
     }
 
-    override suspend fun sendPacket(rideId: String, packet: TrackPointPacket): SendResult {
+    override suspend fun sendTrackPointPacket(rideId: String, packet: TrackPointPacket): SendResult {
         checkOnline()
         if (reject) return SendResult.REJECTED
         sent += packet
@@ -244,7 +244,7 @@ private class MemoryRideStore : RideStore {
     }
 }
 
-private class MemoryPacketQueue : PacketQueue {
+private class MemoryTrackPointPacketQueue : TrackPointPacketQueue {
     private val packets = sortedMapOf<Long, TrackPointPacket>()
     override fun add(packet: TrackPointPacket) {
         packets[packet.t] = packet

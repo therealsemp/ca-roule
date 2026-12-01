@@ -8,7 +8,7 @@ flowchart LR
     Admin["Administrator<br/>profiles and tokens<br/>migrations, secrets"]
     subgraph CF["Cloudflare (free tier)"]
         Worker["Worker (Hono, TS)<br/>API and tracking page<br/>packet storage"]
-        D1[("D1 (SQLite)<br/>user, token, ride, packet<br/>private binding env.DB")]
+        D1[("D1 (SQLite)<br/>user, token, ride, track_point_packet<br/>private binding env.DB")]
     end
     Mail["Resend or Brevo<br/>e-mail at start"]
     Viewer["Follower's browser<br/>Leaflet + stats computation<br/>refreshes every 30 s"]
@@ -39,7 +39,7 @@ The app pushes its packets to the Worker; every 30 s the follower's browser fetc
 | user | id, email, first_name, created_at | Created with the admin script; email identifies the user, first_name is shown to followers |
 | token | token_hash, user_id, created_at | API tokens (SHA-256 hashes); several per user allowed |
 | ride | id, user_id, started_at, ended_at | id = 128 random bits, also the share link; empty ended_at = in progress |
-| packet | ride_id, t, received_at, points (JSON: `{t, lat, lon, acc}` per point) | Primary key (ride_id, t), t = time of the first point; one row per upload |
+| track_point_packet | ride_id, t, received_at, points (JSON: `{t, lat, lon, acc}` per point) | Primary key (ride_id, t), t = time of the first point; one row per upload |
 
 Planned (not built yet): closing forgotten rides (US10) and purging old rides (US13) with a Cron Trigger.
 
@@ -51,7 +51,7 @@ Reference: [api.md](api.md).
 | --- | --- | --- | --- |
 | GET | /api/users/me | API token | Current user; tests the connection from the app |
 | POST | /api/rides | API token | Starts a ride, returns its id and tracking URL |
-| POST | /api/rides/:id/packets | API token | Receives a packet of points |
+| POST | /api/rides/:id/track-point-packets | API token | Receives a packet of points |
 | POST | /api/rides/:id/stop | API token | Ends the ride |
 | GET | /s/:rideId | Ride id in URL | Tracking page |
 | GET | /api/view/:rideId?after=&lt;t&gt; | Ride id in URL | Ride state and packets more recent than after |

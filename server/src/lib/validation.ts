@@ -1,19 +1,19 @@
 import type { TrackPoint } from "../models";
 
-export const MAX_POINTS_PER_PACKET = 1000;
+export const MAX_POINTS_PER_TRACK_POINT_PACKET = 1000;
 
-/** Validates the points of a packet sent by the app. Returns the points, or an error message. */
-export function parsePacketPoints(body: unknown): TrackPoint[] | string {
+/** Validates a track point packet sent by the app (`{p: [...]}`). Returns its points, or an error message. */
+export function parseTrackPointPacket(body: unknown): TrackPoint[] | string {
   if (typeof body !== "object" || body === null) return "body must be a JSON object";
-  const { points } = body as Record<string, unknown>;
+  const { p: points } = body as Record<string, unknown>;
 
-  if (!Array.isArray(points) || points.length === 0) return "points must be a non-empty array";
-  if (points.length > MAX_POINTS_PER_PACKET) return `points must contain at most ${MAX_POINTS_PER_PACKET} items`;
+  if (!Array.isArray(points) || points.length === 0) return "p must be a non-empty array";
+  if (points.length > MAX_POINTS_PER_TRACK_POINT_PACKET) return `p must contain at most ${MAX_POINTS_PER_TRACK_POINT_PACKET} items`;
 
   const parsed: TrackPoint[] = [];
   for (const [i, p] of points.entries()) {
     const point = parsePoint(p);
-    if (!point) return `points[${i}] must be {t, lat, lon, acc} with valid values`;
+    if (!point) return `p[${i}] must be {t, lat, lon, acc} with valid values`;
     parsed.push(point);
   }
   return parsed;

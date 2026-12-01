@@ -1,15 +1,15 @@
 package app.caroule.adapter.storage
 
 import app.caroule.domain.model.TrackPointPacket
-import app.caroule.domain.port.PacketQueue
+import app.caroule.domain.port.TrackPointPacketQueue
 import java.io.File
 import kotlinx.serialization.json.Json
 
 /**
- * [PacketQueue] as one JSON file per packet, named after the packet time [TrackPointPacket.t] so that file name
+ * [TrackPointPacketQueue] as one JSON file per packet, named after the packet time [TrackPointPacket.t] so that file name
  * order is time order.
  */
-class FilePacketQueue(private val dir: File) : PacketQueue {
+class FileTrackPointPacketQueue(private val dir: File) : TrackPointPacketQueue {
 
     init {
         dir.mkdirs()

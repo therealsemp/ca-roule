@@ -5,7 +5,7 @@ data class TrackingStatus(
     val phase: Phase = Phase.IDLE,
     val shareUrl: String? = null,
     val pointsSinceStart: Int = 0,
-    val pendingPackets: Int = 0,
+    val pendingTrackPointPackets: Int = 0,
     val lastSentAt: Long? = null,
     val problem: TrackingProblem? = null,
 ) {

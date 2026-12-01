@@ -43,9 +43,9 @@ class HttpRideServer(
     override suspend fun createRide(): ActiveRide =
         call("POST", "/api/rides", emptyBody) { decode<CreatedRide>(it) }.let { ActiveRide(it.id, it.shareUrl) }
 
-    override suspend fun sendPacket(rideId: String, packet: TrackPointPacket): SendResult =
+    override suspend fun sendTrackPointPacket(rideId: String, packet: TrackPointPacket): SendResult =
         try {
-            call("POST", "/api/rides/$rideId/packets", json.encodeToString(packet).toRequestBody(jsonType)) {}
+            call("POST", "/api/rides/$rideId/track-point-packets", json.encodeToString(packet).toRequestBody(jsonType)) {}
             SendResult.ACCEPTED
         } catch (e: HttpException) {
             // 400 invalid packet, 404 unknown ride, 409 ride ended: resending would fail again.

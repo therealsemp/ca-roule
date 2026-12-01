@@ -25,8 +25,8 @@ CREATE TABLE ride (
   ended_at INTEGER
 );
 
--- One row per upload from the app, identified within its ride by the time of its earliest point.
-CREATE TABLE batch (
+-- One row per track point packet uploaded by the app, identified within its ride by the time of its earliest point.
+CREATE TABLE track_point_packet (
   ride_id TEXT NOT NULL REFERENCES ride(id),
   t INTEGER NOT NULL,
   received_at INTEGER NOT NULL,

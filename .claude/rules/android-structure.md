@@ -10,11 +10,11 @@ Packages under `app.caroule`:
 ```
 domain/            the app's logic, plain Kotlin
   model/           data classes: TrackPoint, TrackPointPacket, ActiveRide, User, ServerSettings, TrackingStatus
-  port/            interfaces the domain needs from the outside: RideServer, RideStore, PacketQueue, SettingsStore
+  port/            interfaces the domain needs from the outside: RideServer, RideStore, TrackPointPacketQueue, SettingsStore
   *.kt             use cases: TrackingEngine, which owns the tracking state and publishes it as a StateFlow
 adapter/           implementations of the ports and Android entry points
   http/            RideServer over OkHttp (HttpRideServer)
-  storage/         SharedPreferences, files, Keystore (PrefsRideStore, FilePacketQueue, PrefsSettingsStore)
+  storage/         SharedPreferences, files, Keystore (PrefsRideStore, FileTrackPointPacketQueue, PrefsSettingsStore)
   android/         Android components driving the domain (TrackingService: GPS, timers, notification)
 ui/                Compose screens and MainActivity
 CaRouleApp.kt      wiring: the only place that creates adapters and plugs them into the ports
@@ -24,7 +24,7 @@ Dependency rules:
 - `domain` imports only `domain`, the Kotlin/Java standard library, kotlinx.coroutines and kotlinx.serialization
   annotations. Never `android.*`, `androidx.*`, OkHttp, or `adapter`/`ui`.
 - An adapter implements a port and is named after its technology and the port: `<Tech><Port>` (`HttpRideServer`,
-  `FilePacketQueue`, `PrefsRideStore`). Its DTOs and JSON details stay private to it.
+  `FileTrackPointPacketQueue`, `PrefsRideStore`). Its DTOs and JSON details stay private to it.
 - State lives in the domain: adapters drive the use cases and the UI observes their status; no state singleton
   shared between an adapter and the UI. The domain reports problems as types (`TrackingProblem`), the UI turns
   them into texts.

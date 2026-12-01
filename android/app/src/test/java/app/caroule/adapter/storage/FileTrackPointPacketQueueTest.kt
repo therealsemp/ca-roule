@@ -7,9 +7,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class FilePacketQueueTest {
+class FileTrackPointPacketQueueTest {
     private val dir = Files.createTempDirectory("queue").toFile()
-    private val queue = FilePacketQueue(dir)
+    private val queue = FileTrackPointPacketQueue(dir)
     private fun packet(t: Long) = TrackPointPacket(listOf(TrackPoint(t, 45.0, 5.0, null)))
 
     @Test
@@ -25,14 +25,14 @@ class FilePacketQueueTest {
     @Test
     fun `survives a new instance on the same directory`() {
         queue.add(packet(1))
-        assertEquals(packet(1), FilePacketQueue(dir).oldest())
+        assertEquals(packet(1), FileTrackPointPacketQueue(dir).oldest())
     }
 
     @Test
     fun `keeps every field, including a null accuracy`() {
         val packet = TrackPointPacket(listOf(TrackPoint(1, 45.5, 5.25, 4.0), TrackPoint(2, -12.0, 170.0, null)))
         queue.add(packet)
-        assertEquals(packet, FilePacketQueue(dir).oldest())
+        assertEquals(packet, FileTrackPointPacketQueue(dir).oldest())
     }
 
     @Test

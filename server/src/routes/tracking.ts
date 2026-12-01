@@ -1,7 +1,7 @@
 // Public tracking for followers: no account, the ride id in the URL is the secret.
 import { Hono } from "hono";
 import type { AppEnv } from "../models";
-import { listPacketsAfter } from "../repositories/packet";
+import { listTrackPointPacketsAfter } from "../repositories/track-point-packet";
 import { findRideWithCyclist } from "../repositories/ride";
 
 export const trackingRoutes = new Hono<AppEnv>();
@@ -15,7 +15,13 @@ trackingRoutes.get("/api/view/:rideId", async (c) => {
   if (!ride) return c.json({ error: "ride_not_found" }, 404);
 
   const after = Number(c.req.query("after") ?? 0);
-  const packets = await listPacketsAfter(c.env.DB, ride.id, Number.isSafeInteger(after) ? after : 0);
+  const packets = await listTrackPointPacketsAfter(c.env.DB, ride.id, Number.isSafeInteger(after) ? after : 0);
 
-  return c.json({ cyclist: ride.cyclist, startedAt: ride.startedAt, endedAt: ride.endedAt, packets });
+  return c.json({
+    cyclist: ride.cyclist,
+    startedAt: ride.startedAt,
+    endedAt: ride.endedAt,
+    // Short JSON names: "p" are the packet's points.
+    packets: packets.map((packet) => ({ t: packet.t, p: packet.points })),
+  });
 });
