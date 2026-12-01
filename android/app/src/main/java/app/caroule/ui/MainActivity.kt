@@ -26,8 +26,8 @@ class MainActivity : ComponentActivity() {
                     SettingsScreen(
                         initial = initial,
                         testConnection = { app.server(it).me() },
-                        onSave = {
-                            app.settings.save(it)
+                        onSave = { settings, firstName ->
+                            app.settings.save(settings, firstName)
                             editingSettings = false
                         },
                         onBack = if (initial != null) ({ editingSettings = false }) else null,
@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     TrackingScreen(
                         status = app.engine.status,
+                        firstName = app.settings.loadFirstName(),
                         onPermissionDenied = { app.engine.report(TrackingProblem.LocationPermissionMissing) },
                         onEditSettings = { editingSettings = true },
                     )

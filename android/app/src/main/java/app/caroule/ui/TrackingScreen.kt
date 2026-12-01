@@ -53,6 +53,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.rotate as rotateDrawing
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
@@ -83,6 +86,8 @@ private const val GPS_STALE_MS = 15_000L
 @Composable
 fun TrackingScreen(
     status: StateFlow<TrackingStatus>,
+    /** The cyclist's first name for the home title, null if unknown. */
+    firstName: String?,
     onPermissionDenied: () -> Unit,
     onEditSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -102,6 +107,7 @@ fun TrackingScreen(
     when (status.phase) {
         Phase.IDLE, Phase.STARTING -> HomeContent(
             status = status,
+            firstName = firstName,
             onStart = {
                 if (hasLocationPermission(context)) TrackingService.start(context)
                 else requestPermissions.launch(permissions.toTypedArray())
@@ -121,14 +127,20 @@ fun TrackingScreen(
 // --- Home ------------------------------------------------------------------------------------
 
 @Composable
-private fun HomeContent(status: TrackingStatus, onStart: () -> Unit, onEditSettings: () -> Unit, modifier: Modifier) {
+private fun HomeContent(
+    status: TrackingStatus,
+    firstName: String?,
+    onStart: () -> Unit,
+    onEditSettings: () -> Unit,
+    modifier: Modifier,
+) {
     val starting = status.phase == Phase.STARTING
     Box(
         modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(0.45f to brand.background, 1f to brand.backgroundGlow)),
     ) {
-        Hills(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(220.dp))
+        Hills(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(300.dp))
 
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp),
@@ -146,14 +158,18 @@ private fun HomeContent(status: TrackingStatus, onStart: () -> Unit, onEditSetti
             Spacer(Modifier.weight(1f))
             Image(painterResource(R.drawable.logo_mark), contentDescription = null, modifier = Modifier.size(132.dp))
             Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.tracking_home_brand), style = MaterialTheme.typography.displayLarge, color = brand.text)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.tracking_home_tagline),
-                style = MaterialTheme.typography.titleMedium,
-                color = brand.violetText,
-            )
-            Spacer(Modifier.weight(1f))
+            if (firstName == null) {
+                Text(stringResource(R.string.tracking_home_question), style = MaterialTheme.typography.displayLarge, color = brand.text)
+            } else {
+                Text(stringResource(R.string.tracking_home_greeting), style = MaterialTheme.typography.displayLarge, color = brand.text)
+                Text(
+                    stringResource(R.string.tracking_home_name, firstName),
+                    style = MaterialTheme.typography.displayMedium,
+                    color = brand.violetText,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Spacer(Modifier.height(48.dp))
 
             status.problem?.let { ProblemCard(it) }
             Spacer(Modifier.height(16.dp))
@@ -177,46 +193,60 @@ private fun HomeContent(status: TrackingStatus, onStart: () -> Unit, onEditSetti
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
-            Spacer(Modifier.height(120.dp))
+            // The free space goes below the button, then the hills keep their own room.
+            Spacer(Modifier.weight(0.6f))
+            Spacer(Modifier.height(170.dp))
         }
     }
 }
 
-/** Two hills and a cyclist at the bottom of the home screen. */
+/** Hills against a violet glow, with a backlit cyclist on the front ridge, at the bottom of the home screen. */
 @Composable
 private fun Hills(modifier: Modifier) {
-    val back = brand.violet.copy(alpha = if (brand.isDark) 0.45f else 0.22f)
-    val front = if (brand.isDark) Color(0xFF0E0C16) else brand.violetSoft
-    Box(modifier) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            drawPath(
-                Path().apply {
-                    moveTo(0f, h * 0.45f)
-                    cubicTo(w * 0.25f, h * 0.15f, w * 0.45f, h * 0.55f, w * 0.7f, h * 0.3f)
-                    cubicTo(w * 0.85f, h * 0.15f, w * 0.95f, h * 0.25f, w, h * 0.35f)
-                    lineTo(w, h); lineTo(0f, h); close()
-                },
-                back,
-            )
-            drawPath(
-                Path().apply {
-                    moveTo(0f, h * 0.8f)
-                    cubicTo(w * 0.3f, h * 0.55f, w * 0.55f, h * 0.5f, w * 0.75f, h * 0.62f)
-                    cubicTo(w * 0.9f, h * 0.7f, w * 0.95f, h * 0.75f, w, h * 0.78f)
-                    lineTo(w, h); lineTo(0f, h); close()
-                },
-                front,
-            )
+    val dark = brand.isDark
+    val far = if (dark) Color(0xFF3A2D7A) else Color(0xFFDCD3FA)
+    val middle = if (dark) Color(0xFF231B47) else Color(0xFFC4B6F5)
+    val front = if (dark) Color(0xFF0E0C16) else Color(0xFF9F8AEC)
+    val rider = if (dark) Color(0xFF0E0C16) else brand.text
+    val light = Color(0xFF9277F0)
+    val glow = brand.violet.copy(alpha = if (dark) 0.55f else 0.35f)
+    val cyclist = painterResource(R.drawable.home_cyclist)
+
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        fun hill(startY: Float, vararg curves: Float) = Path().apply {
+            moveTo(0f, h * startY)
+            for (i in curves.indices step 6) {
+                cubicTo(w * curves[i], h * curves[i + 1], w * curves[i + 2], h * curves[i + 3], w * curves[i + 4], h * curves[i + 5])
+            }
         }
-        Icon(
-            painterResource(R.drawable.ic_bike),
-            contentDescription = null,
-            tint = brand.text,
-            // On the ridge of the front hill.
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 72.dp, bottom = 66.dp).size(56.dp),
+        fun Path.closedAtBottom() = apply { lineTo(w, h); lineTo(0f, h); close() }
+
+        // The light comes from behind the hills, where the cyclist rides.
+        drawCircle(
+            Brush.radialGradient(listOf(glow, Color.Transparent), center = Offset(w * 0.68f, h * 0.7f), radius = w * 0.75f),
+            radius = w * 0.75f,
+            center = Offset(w * 0.68f, h * 0.7f),
         )
+        drawPath(hill(0.55f, 0.2f, 0.38f, 0.35f, 0.33f, 0.5f, 0.45f, 0.65f, 0.56f, 0.8f, 0.3f, 1f, 0.4f).closedAtBottom(), far)
+        drawPath(hill(0.72f, 0.2f, 0.56f, 0.4f, 0.68f, 0.55f, 0.64f, 0.75f, 0.58f, 0.9f, 0.68f, 1f, 0.66f).closedAtBottom(), middle)
+        // Front ridge, its crest at (0.68, 0.8) where the cyclist stands, lit along its edge.
+        val ridge = hill(0.97f, 0.3f, 0.94f, 0.48f, 0.82f, 0.68f, 0.8f, 0.85f, 0.785f, 0.95f, 0.83f, 1f, 0.86f)
+        drawPath(ridge, light.copy(alpha = 0.6f), style = Stroke(width = 1.5.dp.toPx()))
+        drawPath(ridge.closedAtBottom(), front)
+
+        val bike = Size(112.dp.toPx(), 84.dp.toPx())
+        val crest = Offset(w * 0.68f, h * 0.8f + 1.dp.toPx())
+        rotateDrawing(-6f, pivot = crest) {
+            // Drawn twice: a violet copy shifted up-left gives the rim of light of a backlit silhouette.
+            translate(crest.x - bike.width / 2 - 1.2.dp.toPx(), crest.y - bike.height - 1.2.dp.toPx()) {
+                with(cyclist) { draw(bike, colorFilter = ColorFilter.tint(light.copy(alpha = 0.8f))) }
+            }
+            translate(crest.x - bike.width / 2, crest.y - bike.height) {
+                with(cyclist) { draw(bike, colorFilter = ColorFilter.tint(rider)) }
+            }
+        }
     }
 }
 

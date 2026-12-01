@@ -27,16 +27,20 @@ class PrefsSettingsStore(context: Context) : SettingsStore {
         return ServerSettings(url, token)
     }
 
-    override fun save(settings: ServerSettings) {
+    override fun loadFirstName(): String? = prefs.getString(KEY_FIRST_NAME, null)
+
+    override fun save(settings: ServerSettings, firstName: String) {
         prefs.edit(commit = true) {
             putString(KEY_URL, settings.serverUrl.trim().trimEnd('/'))
             putString(KEY_TOKEN, TokenCipher.encrypt(settings.token.trim()))
+            putString(KEY_FIRST_NAME, firstName)
         }
     }
 
     private companion object {
         const val KEY_URL = "server_url"
         const val KEY_TOKEN = "token"
+        const val KEY_FIRST_NAME = "first_name"
     }
 }
 

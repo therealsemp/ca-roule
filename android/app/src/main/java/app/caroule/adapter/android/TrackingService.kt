@@ -162,6 +162,8 @@ class TrackingService : Service() {
 
     private fun createChannel() {
         val channel = NotificationChannel(CHANNEL_ID, getString(R.string.notification_channel), NotificationManager.IMPORTANCE_LOW)
+        // Only in the status bar and the notification shade: no dot on the launcher icon.
+        channel.setShowBadge(false)
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
@@ -169,7 +171,7 @@ class TrackingService : Service() {
         private const val TAG = "TrackingService"
         internal const val ACTION_START = "app.caroule.START"
         internal const val ACTION_STOP = "app.caroule.STOP"
-        private const val CHANNEL_ID = "tracking"
+        private const val CHANNEL_ID = "ride"
         private const val NOTIFICATION_ID = 1
 
         const val LOCATION_INTERVAL_MS = 2_000L

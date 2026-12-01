@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,22 +50,41 @@ import app.caroule.ui.theme.brand
 import java.io.IOException
 import kotlinx.coroutines.launch
 
-/** Server URL and token, entered once (US4). [onBack] is null when the app is not configured yet. */
+/**
+ * Server URL and token, entered once (US4). Saving checks the connection first and keeps the cyclist's first
+ * name, shown on the home screen. [onBack] is null when the app is not configured yet.
+ */
 @Composable
 fun SettingsScreen(
     initial: ServerSettings?,
     testConnection: suspend (ServerSettings) -> User,
-    onSave: (ServerSettings) -> Unit,
+    onSave: (ServerSettings, firstName: String) -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
 ) {
     var url by remember { mutableStateOf(initial?.serverUrl ?: "https://") }
     var token by remember { mutableStateOf(initial?.token ?: "") }
     var testResult by remember { mutableStateOf<TestResult?>(null) }
-    var testing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val settings = ServerSettings(url.trim(), token.trim())
     val complete = settings.serverUrl.startsWith("http") && settings.token.isNotEmpty()
+    val checking = testResult == TestResult.Checking
+
+    /** Checks the connection, shows the outcome, then calls [then] with the first name if it worked. */
+    fun check(then: (String) -> Unit = {}) {
+        testResult = TestResult.Checking
+        scope.launch {
+            val result = try {
+                TestResult.Connected(testConnection(settings).firstName)
+            } catch (e: IOException) {
+                TestResult.Failed(e.message.orEmpty())
+            } catch (_: IllegalArgumentException) {
+                TestResult.InvalidUrl
+            }
+            testResult = result
+            if (result is TestResult.Connected) then(result.firstName)
+        }
+    }
     if (onBack != null) BackHandler(onBack = onBack)
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -101,6 +121,7 @@ fun SettingsScreen(
         OutlinedTextField(
             value = url,
             onValueChange = { url = it; testResult = null },
+            enabled = !checking,
             label = { Text(stringResource(R.string.settings_server_url)) },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
@@ -111,6 +132,7 @@ fun SettingsScreen(
         OutlinedTextField(
             value = token,
             onValueChange = { token = it; testResult = null },
+            enabled = !checking,
             label = { Text(stringResource(R.string.settings_token)) },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
@@ -120,18 +142,25 @@ fun SettingsScreen(
         )
 
         testResult?.let { result ->
-            val ok = result is TestResult.Connected
+            val (background, tint) = when (result) {
+                TestResult.Checking -> brand.violetSoft to brand.violet
+                is TestResult.Connected -> brand.greenSoft to brand.green
+                else -> brand.redSoft to brand.red
+            }
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .background(if (ok) brand.greenSoft else brand.redSoft).padding(14.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(background).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    painterResource(if (ok) R.drawable.ic_check else R.drawable.ic_alert),
-                    contentDescription = null,
-                    tint = if (ok) brand.green else brand.red,
-                    modifier = Modifier.size(20.dp),
-                )
+                if (result == TestResult.Checking) {
+                    CircularProgressIndicator(color = tint, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                } else {
+                    Icon(
+                        painterResource(if (result is TestResult.Connected) R.drawable.ic_check else R.drawable.ic_alert),
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
                 Spacer(Modifier.width(12.dp))
                 Text(result.text(), color = brand.text, style = MaterialTheme.typography.bodyMedium)
             }
@@ -139,33 +168,26 @@ fun SettingsScreen(
 
         Spacer(Modifier.weight(1f))
         OutlinedButton(
-            enabled = complete && !testing,
-            onClick = {
-                testing = true
-                scope.launch {
-                    testResult = try {
-                        TestResult.Connected(testConnection(settings).firstName)
-                    } catch (e: IOException) {
-                        TestResult.Failed(e.message.orEmpty())
-                    } catch (_: IllegalArgumentException) {
-                        TestResult.InvalidUrl
-                    }
-                    testing = false
-                }
-            },
+            enabled = complete && !checking,
+            onClick = { check() },
             shape = RoundedCornerShape(30.dp),
             border = BorderStroke(1.dp, brand.border),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
-                stringResource(if (testing) R.string.settings_testing else R.string.settings_test),
-                color = brand.violetText,
+                stringResource(R.string.settings_test),
+                color = if (checking) brand.muted else brand.violetText,
                 style = MaterialTheme.typography.labelLarge,
             )
         }
         Button(
-            enabled = complete,
-            onClick = { onSave(settings) },
+            enabled = complete && !checking,
+            onClick = {
+                when (val result = testResult) {
+                    is TestResult.Connected -> onSave(settings, result.firstName)
+                    else -> check { firstName -> onSave(settings, firstName) }
+                }
+            },
             shape = RoundedCornerShape(30.dp),
             colors = ButtonDefaults.buttonColors(containerColor = brand.violet),
             modifier = Modifier.fillMaxWidth().height(60.dp),
@@ -175,6 +197,7 @@ fun SettingsScreen(
 
 /** Outcome of the "Test connection" button. */
 private sealed interface TestResult {
+    data object Checking : TestResult
     data class Connected(val firstName: String) : TestResult
     data class Failed(val cause: String) : TestResult
     data object InvalidUrl : TestResult
@@ -182,6 +205,7 @@ private sealed interface TestResult {
 
 @Composable
 private fun TestResult.text(): String = when (this) {
+    TestResult.Checking -> stringResource(R.string.settings_checking)
     is TestResult.Connected -> stringResource(R.string.settings_connected_as, firstName)
     is TestResult.Failed -> stringResource(R.string.settings_connection_failed, cause)
     TestResult.InvalidUrl -> stringResource(R.string.settings_invalid_url)

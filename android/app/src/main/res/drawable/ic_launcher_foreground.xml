@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from docs/design/icon.svg -->
+<!-- The mark of docs/design/icon.svg, scaled and moved so that the circle enclosing the heart (centre 50,48, radius 40 in the SVG) is centred in the 108 dp canvas with a 26 dp radius: same gap to the launcher circle (radius 36) at the bottom point and at both lobes. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group android:translateX="18" android:translateY="18" android:scaleX="0.72" android:scaleY="0.72">
+    <group android:translateX="21.5" android:translateY="22.8" android:scaleX="0.65" android:scaleY="0.65">
         <path android:pathData="M65.15,64.18 a3.5,3.5 0 1,0 7.0,0 a3.5,3.5 0 1,0 -7.0,0" android:fillColor="#9277F0" android:fillAlpha="0.5" />
         <path android:pathData="M57.04,71.60 a3.5,3.5 0 1,0 7.0,0 a3.5,3.5 0 1,0 -7.0,0" android:fillColor="#9277F0" android:fillAlpha="0.5" />
         <path android:pathData="M50,80 C40,73 17,58 17,38 C17,27 25,19 35,19 C42,19 47,23 50,29 C53,23 58,19 65,19 C75,19 83,27 83,38 C83,45 80,51 76,56" android:strokeColor="#9277F0" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" />

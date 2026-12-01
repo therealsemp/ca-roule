@@ -45,14 +45,15 @@ class TrackingScreenTest {
     fun setUp() {
         compose.setContent {
             CaRouleTheme {
-                TrackingScreen(status = status, onPermissionDenied = {}, onEditSettings = { settingsOpened = true })
+                TrackingScreen(status = status, firstName = "Julien", onPermissionDenied = {}, onEditSettings = { settingsOpened = true })
             }
         }
     }
 
     @Test
-    fun `home shows the brand, the start button and the settings`() {
-        compose.onNodeWithText(text(R.string.tracking_home_tagline)).assertIsDisplayed()
+    fun `home asks the cyclist by name and shows the start button and the settings`() {
+        compose.onNodeWithText(text(R.string.tracking_home_greeting)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tracking_home_name, "Julien")).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.tracking_start)).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.tracking_settings_button)).performClick()
         assertTrue(settingsOpened)
