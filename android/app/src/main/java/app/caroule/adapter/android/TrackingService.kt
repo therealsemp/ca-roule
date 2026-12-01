@@ -172,7 +172,7 @@ class TrackingService : Service() {
         private const val CHANNEL_ID = "tracking"
         private const val NOTIFICATION_ID = 1
 
-        const val LOCATION_INTERVAL_MS = 3_000L
+        const val LOCATION_INTERVAL_MS = 2_000L
         const val LOCATION_MIN_INTERVAL_MS = 2_000L
         const val TRACK_POINT_PACKET_INTERVAL_MS = 30_000L
 

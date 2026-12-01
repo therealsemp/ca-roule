@@ -28,3 +28,4 @@ Three roles: the cyclist (one of the two users), the follower (who follows the r
 ## Later (epics)
 
 - [US15 — Elevation gain](15-elevation-gain.md)
+- [US16 — Ride type](16-ride-type.md)

@@ -40,7 +40,7 @@ Questions set aside while building the first simple version of the server. To be
 - [ ] If the app is killed and Android does not restart the service, the ride stays open on the server; starting a new ride creates a new one without closing the old one.
 - [ ] After the process is killed, the service restarts itself (START_STICKY); Android 14+ may refuse to restart a location service from the background. To check on a real phone.
 - [ ] Battery optimisation / Doze may delay uploads with the screen off. Ask to exempt the app from battery optimisation? To check on a real 5-hour ride (US2).
-- [ ] GPS: one point every 3 s, high accuracy. Battery impact over a long ride?
+- [ ] GPS: one point every 2 s, high accuracy. Battery impact over a long ride?
 - [ ] The ride cannot be cancelled while it is starting (button hidden until the server answers).
 - [ ] The app is in French only (like the tracking page). An English version would only need `values-en/strings.xml`.
 - [ ] Distance, duration and speed shown in the app restart from zero if Android restarts the app during a ride (the server still has every point).
