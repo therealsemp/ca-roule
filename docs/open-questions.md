@@ -35,14 +35,13 @@ Questions set aside while building the first simple version of the server. To be
 
 - [ ] Offline queue uses one JSON file per batch instead of Room (simpler, no annotation processing). Keep it?
 - [ ] Token is encrypted with an Android Keystore key instead of EncryptedSharedPreferences (deprecated). Update the technical choices doc.
-- [ ] Stop without network: the remaining points are lost and the session stays open on the server. Retry the stop later?
-- [ ] If the app is killed and Android does not restart the service, the session stays open on the server; starting a new ride creates a new session without closing the old one.
+- [ ] Stop without network: the remaining points are lost and the ride stays open on the server. Retry the stop later?
+- [ ] If the app is killed and Android does not restart the service, the ride stays open on the server; starting a new ride creates a new one without closing the old one.
 - [ ] After the process is killed, the service restarts itself (START_STICKY); Android 14+ may refuse to restart a location service from the background. To check on a real phone.
 - [ ] Battery optimisation / Doze may delay uploads with the screen off. Ask to exempt the app from battery optimisation? To check on a real 5-hour ride (US2).
 - [ ] GPS: one point every 3 s, high accuracy. Battery impact over a long ride?
 - [ ] The ride cannot be cancelled while it is starting (button hidden until the server answers).
 - [ ] UI and share message are in English; French for the user and followers?
 - [ ] minSdk 29 (Android 10): fine for both phones?
-- [ ] Launcher icon is a simple vector, no adaptive icon.
 - [ ] Only debug APKs for now: release signing and distribution (side-loading) to decide.
 - [ ] Testing against a local server from the phone is awkward with WSL: deploy the Worker to Cloudflare first?

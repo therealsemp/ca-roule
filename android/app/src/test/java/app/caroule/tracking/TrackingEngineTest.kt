@@ -1,9 +1,9 @@
-package app.livetrack.tracking
+package app.caroule.tracking
 
-import app.livetrack.net.CreatedSession
-import app.livetrack.net.LiveTrackApi
-import app.livetrack.net.SendResult
-import app.livetrack.net.User
+import app.caroule.net.CaRouleApi
+import app.caroule.net.CreatedRide
+import app.caroule.net.SendResult
+import app.caroule.net.User
 import java.io.IOException
 import java.nio.file.Files
 import kotlinx.coroutines.test.runTest
@@ -14,15 +14,15 @@ import org.junit.Test
 
 class TrackingEngineTest {
     private val api = FakeApi()
-    private val store = MemorySessionStore()
+    private val store = MemoryRideStore()
     private val engine = TrackingEngine(api, BatchQueue(Files.createTempDirectory("queue").toFile()), store)
-    private fun point(ts: Long) = Point(ts, 45.0, 5.0, 5.0)
+    private fun point(t: Long) = TrackPoint(t, 45.0, 5.0, 5.0)
 
     @Test
-    fun `start creates a session`() = runTest {
-        val session = engine.start()
-        assertEquals(ActiveSession("s1", "https://x/s/abc", 0), session)
-        assertEquals(session, engine.session)
+    fun `start creates a ride`() = runTest {
+        val ride = engine.start()
+        assertEquals(ActiveRide("r1", "https://x/s/r1"), ride)
+        assertEquals(ride, engine.ride)
     }
 
     @Test(expected = IOException::class)
@@ -32,7 +32,7 @@ class TrackingEngineTest {
     }
 
     @Test
-    fun `tick sends buffered points as numbered batches`() = runTest {
+    fun `tick sends buffered points as batches`() = runTest {
         engine.start()
         engine.addPoint(point(1))
         engine.addPoint(point(2))
@@ -40,7 +40,7 @@ class TrackingEngineTest {
         engine.addPoint(point(3))
         engine.tick()
 
-        assertEquals(listOf(0 to listOf(1L, 2L), 1 to listOf(3L)), api.sentSeqsAndTimestamps())
+        assertEquals(listOf(listOf(1L, 2L), listOf(3L)), api.sentTimes())
         assertEquals(0, engine.pendingBatches)
     }
 
@@ -64,7 +64,7 @@ class TrackingEngineTest {
         api.online = true
         engine.addPoint(point(3))
         assertEquals(FlushResult.Done, engine.tick())
-        assertEquals(listOf(0, 1, 2), api.sent.map { it.seq })
+        assertEquals(listOf(1L, 2L, 3L), api.sent.map { it.t })
         assertEquals(0, engine.pendingBatches)
     }
 
@@ -78,13 +78,13 @@ class TrackingEngineTest {
     }
 
     @Test
-    fun `stop sends the last points then closes the session`() = runTest {
+    fun `stop sends the last points then ends the ride`() = runTest {
         engine.start()
         engine.addPoint(point(1))
         assertEquals(FlushResult.Done, engine.stop())
-        assertEquals(listOf(0), api.sent.map { it.seq })
-        assertEquals(listOf("s1"), api.stopped)
-        assertNull(engine.session)
+        assertEquals(listOf(1L), api.sent.map { it.t })
+        assertEquals(listOf("r1"), api.stopped)
+        assertNull(engine.ride)
     }
 
     @Test
@@ -93,12 +93,12 @@ class TrackingEngineTest {
         engine.addPoint(point(1))
         api.online = false
         assertTrue(engine.stop() is FlushResult.Failed)
-        assertNull(engine.session)
+        assertNull(engine.ride)
         assertEquals(0, engine.pendingBatches)
     }
 
     @Test
-    fun `seq continues after an engine restart`() = runTest {
+    fun `tracking continues after an engine restart`() = runTest {
         engine.start()
         engine.addPoint(point(1))
         engine.tick()
@@ -106,49 +106,52 @@ class TrackingEngineTest {
         val restarted = TrackingEngine(api, BatchQueue(Files.createTempDirectory("queue").toFile()), store)
         restarted.addPoint(point(2))
         restarted.tick()
-        assertEquals(listOf(0, 1), api.sent.map { it.seq })
+        assertEquals(listOf(1L, 2L), api.sent.map { it.t })
+        assertEquals(setOf("r1"), api.sentTo)
     }
 }
 
-private class FakeApi : LiveTrackApi {
+private class FakeApi : CaRouleApi {
     var online = true
     var reject = false
     val sent = mutableListOf<Batch>()
+    val sentTo = mutableSetOf<String>()
     val stopped = mutableListOf<String>()
 
-    fun sentSeqsAndTimestamps() = sent.map { b -> b.seq to b.points.map { it.timestamp } }
+    fun sentTimes() = sent.map { b -> b.points.map { it.t } }
 
     private fun checkOnline() {
         if (!online) throw IOException("offline")
     }
 
-    override suspend fun me() = User(1, "Test").also { checkOnline() }
+    override suspend fun me() = User(1, "test@example.com", "Test").also { checkOnline() }
 
-    override suspend fun createSession(): CreatedSession {
+    override suspend fun createRide(): CreatedRide {
         checkOnline()
-        return CreatedSession("s1", "https://x/s/abc", 0)
+        return CreatedRide("r1", "https://x/s/r1", 0)
     }
 
-    override suspend fun sendBatch(sessionId: String, batch: Batch): SendResult {
+    override suspend fun sendBatch(rideId: String, batch: Batch): SendResult {
         checkOnline()
         if (reject) return SendResult.REJECTED
         sent += batch
+        sentTo += rideId
         return SendResult.ACCEPTED
     }
 
-    override suspend fun stopSession(sessionId: String) {
+    override suspend fun stopRide(rideId: String) {
         checkOnline()
-        stopped += sessionId
+        stopped += rideId
     }
 }
 
-private class MemorySessionStore : SessionStore {
-    private var session: ActiveSession? = null
-    override fun load() = session
-    override fun save(session: ActiveSession) {
-        this.session = session
+private class MemoryRideStore : RideStore {
+    private var ride: ActiveRide? = null
+    override fun load() = ride
+    override fun save(ride: ActiveRide) {
+        this.ride = ride
     }
     override fun clear() {
-        session = null
+        ride = null
     }
 }

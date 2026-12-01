@@ -1,10 +1,11 @@
-package app.livetrack.tracking
+package app.caroule.tracking
 
 import java.io.File
 
 /**
  * Batches waiting to be sent, persisted as one JSON file per batch so they survive an app restart.
- * Batches are returned in `seq` order, which is the order they must be sent in.
+ * Files are named after the batch time [Batch.t], so they come back in chronological order, which is
+ * the order they must be sent in.
  */
 class BatchQueue(private val dir: File) {
 
@@ -13,16 +14,16 @@ class BatchQueue(private val dir: File) {
     }
 
     fun add(batch: Batch) {
-        val tmp = File(dir, "${name(batch.seq)}.tmp")
+        val tmp = File(dir, "${name(batch.t)}.tmp")
         tmp.writeText(batch.toJson())
         // Rename is atomic: a crash never leaves a half-written batch in the queue.
-        check(tmp.renameTo(file(batch.seq))) { "Cannot write batch ${batch.seq}" }
+        check(tmp.renameTo(file(batch.t))) { "Cannot write batch ${batch.t}" }
     }
 
     fun oldest(): Batch? = files().firstOrNull()?.let { Batch.fromJson(it.readText()) }
 
-    fun remove(seq: Int) {
-        file(seq).delete()
+    fun remove(batch: Batch) {
+        file(batch.t).delete()
     }
 
     fun size(): Int = files().size
@@ -34,8 +35,8 @@ class BatchQueue(private val dir: File) {
     private fun files(): List<File> =
         dir.listFiles { f -> f.name.endsWith(".json") }.orEmpty().sortedBy { it.name }
 
-    private fun file(seq: Int) = File(dir, "${name(seq)}.json")
+    private fun file(t: Long) = File(dir, "${name(t)}.json")
 
-    // Zero-padded so that name order is seq order.
-    private fun name(seq: Int) = "%010d".format(seq)
+    // Zero-padded so that name order is time order.
+    private fun name(t: Long) = "%019d".format(t)
 }

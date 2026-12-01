@@ -26,7 +26,7 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
 
 ## Android (`android/`)
 
-- Kotlin, Jetpack Compose, single activity; no DI framework (`LiveTrackApp` holds the shared objects).
+- Kotlin, Jetpack Compose, single activity; no DI framework (`CaRouleApp` holds the shared objects).
 - Run from `android/`: `./gradlew assembleDebug testDebugUnitTest lintDebug`. No emulator available in this environment (no KVM): test on a real phone.
 - Tracking logic lives in `tracking/TrackingEngine.kt` (plain Kotlin, unit-tested with a fake API); `TrackingService` only wires GPS, timers and the notification.
 - Versions in `gradle/libs.versions.toml`.

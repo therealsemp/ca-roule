@@ -1,4 +1,4 @@
-package app.livetrack.ui
+package app.caroule.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,8 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import app.livetrack.net.User
-import app.livetrack.settings.ServerSettings
+import app.caroule.net.User
+import app.caroule.settings.ServerSettings
 import java.io.IOException
 import kotlinx.coroutines.launch
 
@@ -67,7 +67,7 @@ fun SettingsScreen(
                     testing = true
                     scope.launch {
                         testResult = try {
-                            "Connected as ${testConnection(settings).name}"
+                            "Connected as ${testConnection(settings).firstName}"
                         } catch (e: IOException) {
                             "Connection failed: ${e.message}"
                         } catch (e: IllegalArgumentException) {

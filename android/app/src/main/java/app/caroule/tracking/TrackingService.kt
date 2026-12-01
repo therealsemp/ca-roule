@@ -1,4 +1,4 @@
-package app.livetrack.tracking
+package app.caroule.tracking
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -15,10 +15,10 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import app.livetrack.LiveTrackApp
-import app.livetrack.R
-import app.livetrack.tracking.TrackingStatus.Phase
-import app.livetrack.ui.MainActivity
+import app.caroule.CaRouleApp
+import app.caroule.R
+import app.caroule.tracking.TrackingStatus.Phase
+import app.caroule.ui.MainActivity
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
@@ -77,35 +77,35 @@ class TrackingService : Service() {
         goForeground(getString(R.string.notification_starting))
         TrackingState.update { TrackingStatus(phase = Phase.STARTING) }
 
-        val engine = (application as LiveTrackApp).engine()
+        val engine = (application as CaRouleApp).engine()
         if (engine == null) return fail("The app is not configured")
 
         scope.launch {
             try {
-                val session = engine.start()
-                track(engine, session)
+                val ride = engine.start()
+                track(engine, ride)
             } catch (e: IOException) {
-                Log.w(TAG, "Cannot start session", e)
+                Log.w(TAG, "Cannot start ride", e)
                 fail("Cannot start the ride: ${e.message}")
             }
         }
     }
 
     private fun resume() {
-        val engine = (application as LiveTrackApp).engine()
-        val session = engine?.session
-        if (engine == null || session == null) {
+        val engine = (application as CaRouleApp).engine()
+        val ride = engine?.ride
+        if (engine == null || ride == null) {
             stopSelf()
             return
         }
         goForeground(getString(R.string.notification_title))
-        track(engine, session)
+        track(engine, ride)
     }
 
-    private fun track(engine: TrackingEngine, session: ActiveSession) {
+    private fun track(engine: TrackingEngine, ride: ActiveRide) {
         this.engine = engine
         TrackingState.update {
-            it.copy(phase = Phase.TRACKING, shareUrl = session.shareUrl, pendingBatches = engine.pendingBatches, error = null)
+            it.copy(phase = Phase.TRACKING, shareUrl = ride.shareUrl, pendingBatches = engine.pendingBatches, error = null)
         }
         updateNotification()
 
@@ -207,8 +207,8 @@ class TrackingService : Service() {
 
     companion object {
         private const val TAG = "TrackingService"
-        private const val ACTION_START = "app.livetrack.START"
-        private const val ACTION_STOP = "app.livetrack.STOP"
+        private const val ACTION_START = "app.caroule.START"
+        private const val ACTION_STOP = "app.caroule.STOP"
         private const val CHANNEL_ID = "tracking"
         private const val NOTIFICATION_ID = 1
 
@@ -226,9 +226,9 @@ class TrackingService : Service() {
     }
 }
 
-private fun Location.toPoint() = Point(
-    timestamp = time,
+private fun Location.toPoint() = TrackPoint(
+    t = time,
     lat = latitude,
     lon = longitude,
-    accuracy = if (hasAccuracy()) accuracy.toDouble() else null,
+    acc = if (hasAccuracy()) accuracy.toDouble() else null,
 )

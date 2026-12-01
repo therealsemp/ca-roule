@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">LiveTrack</string>
+    <string name="app_name">Ça roule</string>
     <string name="notification_channel">Ride tracking</string>
     <string name="notification_title">Ride in progress</string>
     <string name="notification_starting">Starting…</string>

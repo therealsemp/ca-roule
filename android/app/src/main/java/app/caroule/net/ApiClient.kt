@@ -1,6 +1,6 @@
-package app.livetrack.net
+package app.caroule.net
 
-import app.livetrack.tracking.Batch
+import app.caroule.tracking.Batch
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -14,10 +14,10 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
 @Serializable
-data class User(val id: Int, val name: String)
+data class User(val id: Int, val email: String, val firstName: String)
 
 @Serializable
-data class CreatedSession(val id: String, val shareUrl: String, val startedAt: Long)
+data class CreatedRide(val id: String, val shareUrl: String, val startedAt: Long)
 
 /** The server answered with an unexpected HTTP status. */
 class HttpException(val status: Int, message: String) : IOException("HTTP $status: $message")
@@ -27,45 +27,45 @@ enum class SendResult {
     /** Stored (or already stored): remove it from the queue. */
     ACCEPTED,
 
-    /** Refused for good (invalid, unknown or ended session): retrying will not help, drop it. */
+    /** Refused for good (invalid batch, unknown or ended ride): retrying will not help, drop it. */
     REJECTED,
 }
 
 /** The server API used by the app (docs/api.md). */
-interface LiveTrackApi {
+interface CaRouleApi {
     suspend fun me(): User
-    suspend fun createSession(): CreatedSession
+    suspend fun createRide(): CreatedRide
     /** Throws [IOException] when the batch should be retried later (network error, server error, bad token). */
-    suspend fun sendBatch(sessionId: String, batch: Batch): SendResult
-    suspend fun stopSession(sessionId: String)
+    suspend fun sendBatch(rideId: String, batch: Batch): SendResult
+    suspend fun stopRide(rideId: String)
 }
 
 class ApiClient(
     baseUrl: String,
     private val token: String,
     private val http: OkHttpClient = OkHttpClient(),
-) : LiveTrackApi {
+) : CaRouleApi {
 
     private val baseUrl = baseUrl.trim().trimEnd('/')
     private val json = Json { ignoreUnknownKeys = true }
     private val jsonType = "application/json".toMediaType()
     private val emptyBody = ByteArray(0).toRequestBody(null)
 
-    override suspend fun me(): User = call("GET", "/api/me") { decode(it) }
+    override suspend fun me(): User = call("GET", "/api/users/me") { decode(it) }
 
-    override suspend fun createSession(): CreatedSession = call("POST", "/api/sessions", emptyBody) { decode(it) }
+    override suspend fun createRide(): CreatedRide = call("POST", "/api/rides", emptyBody) { decode(it) }
 
-    override suspend fun sendBatch(sessionId: String, batch: Batch): SendResult =
+    override suspend fun sendBatch(rideId: String, batch: Batch): SendResult =
         try {
-            call("POST", "/api/sessions/$sessionId/batches", batch.toJson().toRequestBody(jsonType)) {}
+            call("POST", "/api/rides/$rideId/batches", batch.toJson().toRequestBody(jsonType)) {}
             SendResult.ACCEPTED
         } catch (e: HttpException) {
-            // 400 invalid batch, 404 unknown session, 409 session ended: resending would fail again.
+            // 400 invalid batch, 404 unknown ride, 409 ride ended: resending would fail again.
             if (e.status in setOf(400, 404, 409)) SendResult.REJECTED else throw e
         }
 
-    override suspend fun stopSession(sessionId: String) {
-        call("POST", "/api/sessions/$sessionId/stop", emptyBody) {}
+    override suspend fun stopRide(rideId: String) {
+        call("POST", "/api/rides/$rideId/stop", emptyBody) {}
     }
 
     private inline fun <reified T> decode(response: Response): T = json.decodeFromString(response.body.string())

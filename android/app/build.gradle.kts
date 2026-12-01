@@ -5,13 +5,13 @@ plugins {
 }
 
 android {
-    namespace = "app.livetrack"
+    namespace = "app.caroule"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "app.livetrack"
+        applicationId = "app.caroule"
         minSdk = 29
         targetSdk = 37
         versionCode = 1

@@ -1,4 +1,4 @@
-package app.livetrack.ui
+package app.caroule.ui
 
 import android.Manifest
 import android.content.Context
@@ -27,9 +27,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.livetrack.tracking.TrackingService
-import app.livetrack.tracking.TrackingState
-import app.livetrack.tracking.TrackingStatus.Phase
+import app.caroule.tracking.TrackingService
+import app.caroule.tracking.TrackingState
+import app.caroule.tracking.TrackingStatus.Phase
 import java.text.DateFormat
 import java.util.Date
 
@@ -53,7 +53,7 @@ fun TrackingScreen(onEditSettings: () -> Unit, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("LiveTrack", style = MaterialTheme.typography.headlineMedium)
+        Text("Ça roule", style = MaterialTheme.typography.headlineMedium)
 
         when (status.phase) {
             Phase.IDLE -> Button(

@@ -1,4 +1,4 @@
-package app.livetrack.settings
+package app.caroule.settings
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
@@ -42,7 +42,7 @@ class SettingsStore(context: Context) {
 }
 
 private object TokenCipher {
-    private const val KEY_ALIAS = "livetrack_token"
+    private const val KEY_ALIAS = "caroule_token"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val IV_SIZE = 12
     private const val TAG_BITS = 128

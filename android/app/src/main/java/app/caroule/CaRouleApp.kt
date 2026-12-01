@@ -1,18 +1,18 @@
-package app.livetrack
+package app.caroule
 
 import android.app.Application
-import app.livetrack.net.ApiClient
-import app.livetrack.settings.ServerSettings
-import app.livetrack.settings.SettingsStore
-import app.livetrack.tracking.BatchQueue
-import app.livetrack.tracking.PrefsSessionStore
-import app.livetrack.tracking.TrackingEngine
+import app.caroule.net.ApiClient
+import app.caroule.settings.ServerSettings
+import app.caroule.settings.SettingsStore
+import app.caroule.tracking.BatchQueue
+import app.caroule.tracking.PrefsRideStore
+import app.caroule.tracking.TrackingEngine
 import java.io.File
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 
 /** Holds the app-wide objects (a tiny manual dependency container). */
-class LiveTrackApp : Application() {
+class CaRouleApp : Application() {
 
     val settings by lazy { SettingsStore(this) }
 
@@ -28,6 +28,6 @@ class LiveTrackApp : Application() {
     /** Engine for the configured server, or null if the app is not configured yet. */
     fun engine(): TrackingEngine? {
         val current = settings.load() ?: return null
-        return TrackingEngine(api(current), BatchQueue(File(filesDir, "batches")), PrefsSessionStore(this))
+        return TrackingEngine(api(current), BatchQueue(File(filesDir, "batches")), PrefsRideStore(this))
     }
 }

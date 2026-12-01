@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "LiveTrack"
+rootProject.name = "CaRoule"
 include(":app")
