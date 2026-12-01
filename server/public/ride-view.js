@@ -1,0 +1,151 @@
+// What the tracking page shows, computed from the ride and its stats. Pure functions, no DOM:
+// track.js renders the result, and test/ride-view.test.ts checks it.
+
+/** A ride with no new point for longer than this is shown as "Pas de nouvelles". */
+export const STALE_AFTER_MS = 5 * 60_000;
+
+// --- Formatting (French) ---------------------------------------------------------------------
+
+const number1 = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** "11 h 42". `timeZone` defaults to the browser's; tests pass one explicitly. */
+export function formatTime(t, timeZone) {
+  return new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone }).format(t).replace(":", " h ");
+}
+
+/** "12 min", "1 h 05" */
+export function formatDuration(ms) {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** "il y a 8 s", "il y a 12 min", "il y a 1 h 05" */
+export function formatAge(ms) {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  if (seconds < 60) return `il y a ${seconds} s`;
+  return `il y a ${formatDuration(ms)}`;
+}
+
+/** "de Julien", "d'Alex" */
+export function ofName(name) {
+  return /^[aeiouyhàâéèêëîïôöûü]/i.test(name) ? `d'${name}` : `de ${name}`;
+}
+
+// --- Ride state ------------------------------------------------------------------------------
+
+/**
+ * @typedef {{ cyclist: string, startedAt: number, endedAt: number | null }} Ride
+ * @typedef {{ distanceM: number, avgSpeedKmh: number | null, firstT: number | null, lastT: number | null }} Stats
+ */
+
+/** One of "ended", "waiting" (no point yet), "stale" (no news for a while), "live". */
+export function ridePhase(ride, stats, now) {
+  if (ride.endedAt !== null) return "ended";
+  if (stats.lastT === null) return "waiting";
+  return now - stats.lastT > STALE_AFTER_MS ? "stale" : "live";
+}
+
+/** The three figures of the stats card. */
+export function describeStats(stats) {
+  return {
+    distance: `${number1.format(stats.distanceM / 1000)} km`,
+    duration: stats.firstT === null ? "–" : formatDuration(stats.lastT - stats.firstT),
+    speed: stats.avgSpeedKmh === null ? "–" : `${number1.format(stats.avgSpeedKmh)} km/h`,
+  };
+}
+
+/**
+ * Texts of the page for a ride: header card, status banner and the label next to the rider on the map.
+ * @param {Ride} ride
+ * @param {Stats} stats
+ * @param {{ now: number, connectionError?: boolean, timeZone?: string }} options
+ */
+export function describeRide(ride, stats, { now, connectionError = false, timeZone }) {
+  const time = (t) => formatTime(t, timeZone);
+  const name = ride.cyclist;
+  const phase = ridePhase(ride, stats, now);
+  const startedAt = stats.firstT ?? ride.startedAt;
+  const age = stats.lastT === null ? "" : formatAge(now - stats.lastT);
+
+  const view = {
+    phase,
+    avatar: name.charAt(0).toUpperCase(),
+    title: phase === "ended" ? `Sortie ${ofName(name)} terminée` : `${name} est en sortie`,
+    badge: null,
+    subtitle: "",
+    status: null,
+    /** Label next to the rider (or the finish flag) on the map; null when nothing is on the map. */
+    mapLabel: null,
+  };
+
+  if (phase === "ended") {
+    view.badge = { kind: "ended", text: "Terminée" };
+    view.subtitle = `Sortie démarrée à ${time(startedAt)}, terminée à ${time(ride.endedAt)}`;
+    view.status = {
+      kind: "ended",
+      icon: "check",
+      title: `Sortie terminée à ${time(ride.endedAt)}.`,
+      text: `${name} a arrêté le suivi.`,
+    };
+    view.mapLabel = stats.lastT === null ? null : { name, text: `arrivée à ${time(ride.endedAt)}` };
+    return view;
+  }
+
+  if (phase === "waiting") {
+    view.badge = { kind: "neutral", text: "En attente" };
+    view.subtitle = `Sortie démarrée à ${time(startedAt)}`;
+    view.status = {
+      kind: "neutral",
+      icon: "hourglass",
+      title: "En attente de la première position…",
+      text: "La carte s'affichera dès qu'elle arrivera.",
+    };
+  } else {
+    view.subtitle = `Dernière position : ${age}`;
+    view.mapLabel = { name, text: age };
+    if (phase === "live") {
+      view.badge = { kind: "live", text: "En direct" };
+      view.status = {
+        kind: "ok",
+        icon: "shield",
+        title: "Le suivi fonctionne normalement.",
+        text: "La dernière position a bien été reçue.",
+      };
+    } else {
+      view.badge = { kind: "stale", text: "Pas de nouvelles" };
+      view.status = {
+        kind: "warn",
+        icon: "alert",
+        title: `Pas de nouvelles depuis ${time(stats.lastT)}.`,
+        text: "Le téléphone a peut-être perdu le réseau. La carte se mettra à jour dès son retour.",
+      };
+    }
+  }
+
+  if (connectionError) view.status = CONNECTION_ERROR;
+  return view;
+}
+
+/** Banner while the server cannot be reached (the ride keeps its last known state). */
+export const CONNECTION_ERROR = {
+  kind: "error",
+  icon: "offline",
+  title: "Problème de connexion.",
+  text: "Nouvel essai dans quelques secondes…",
+};
+
+/** Page for an unknown or deleted ride. */
+export const UNAVAILABLE = {
+  title: "Cette sortie n'est plus disponible",
+  subtitle: "Le lien est peut-être incorrect, ou la sortie a été supprimée.",
+  status: { kind: "neutral", icon: "alert", title: "Sortie introuvable.", text: "" },
+};
+
+/** Banner when the very first load fails. */
+export const LOAD_ERROR = {
+  kind: "error",
+  icon: "offline",
+  title: "Impossible de charger la sortie.",
+  text: "Nouvel essai dans quelques secondes…",
+};
