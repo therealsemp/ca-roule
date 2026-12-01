@@ -1,7 +1,7 @@
 package app.caroule.adapter.http
 
 import app.caroule.domain.model.ActiveRide
-import app.caroule.domain.model.Batch
+import app.caroule.domain.model.TrackPointPacket
 import app.caroule.domain.model.ServerSettings
 import app.caroule.domain.model.TrackPoint
 import app.caroule.domain.model.User
@@ -29,7 +29,7 @@ class HttpRideServerTest {
     @After
     fun tearDown() = server.close()
 
-    private val batch = Batch(listOf(TrackPoint(1000, 45.5, 5.25, 4.0), TrackPoint(2000, -12.0, 170.0, null)))
+    private val packet = TrackPointPacket(listOf(TrackPoint(1000, 45.5, 5.25, 4.0), TrackPoint(2000, -12.0, 170.0, null)))
 
     private fun respond(code: Int, body: String = "") =
         server.enqueue(MockResponse.Builder().code(code).body(body).build())
@@ -53,11 +53,11 @@ class HttpRideServerTest {
     }
 
     @Test
-    fun `sendBatch posts the points as JSON objects`() = runTest {
+    fun `sendPacket posts the points as JSON objects`() = runTest {
         respond(204)
-        assertEquals(SendResult.ACCEPTED, client.sendBatch("abc", batch))
+        assertEquals(SendResult.ACCEPTED, client.sendPacket("abc", packet))
         val request = server.takeRequest()
-        assertEquals("/api/rides/abc/batches", request.target)
+        assertEquals("/api/rides/abc/packets", request.target)
         assertEquals(
             """{"points":[{"t":1000,"lat":45.5,"lon":5.25,"acc":4.0},{"t":2000,"lat":-12.0,"lon":170.0,"acc":null}]}""",
             request.body?.utf8(),
@@ -72,19 +72,19 @@ class HttpRideServerTest {
     }
 
     @Test
-    fun `sendBatch reports final refusals as rejected`() = runTest {
+    fun `sendPacket reports final refusals as rejected`() = runTest {
         for (code in listOf(400, 404, 409)) {
             respond(code, """{"error":"x"}""")
-            assertEquals(SendResult.REJECTED, client.sendBatch("abc", batch))
+            assertEquals(SendResult.REJECTED, client.sendPacket("abc", packet))
         }
     }
 
     @Test
-    fun `sendBatch throws on errors worth retrying`() = runTest {
+    fun `sendPacket throws on errors worth retrying`() = runTest {
         for (code in listOf(401, 500)) {
             respond(code)
             try {
-                client.sendBatch("abc", batch)
+                client.sendPacket("abc", packet)
                 fail("expected HttpException for $code")
             } catch (e: HttpException) {
                 assertEquals(code, e.status)

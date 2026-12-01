@@ -6,5 +6,5 @@ As a cyclist, if I forget to stop the ride or if my phone shuts down, I want it 
 
 ## Acceptance criteria
 
-- After 2 hours without any batch, the ride is closed automatically.
+- After 2 hours without any packet, the ride is closed automatically.
 - The page shows "Tracking interrupted, last position at 11:42", distinct from "Ride finished".

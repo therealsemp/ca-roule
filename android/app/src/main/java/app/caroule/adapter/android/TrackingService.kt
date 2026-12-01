@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Foreground service that keeps tracking alive with the screen off (US1–US3): feeds the GPS updates
- * to the [TrackingEngine], and every [BATCH_INTERVAL_MS] makes it send the new points.
+ * to the [TrackingEngine], and every [PACKET_INTERVAL_MS] makes it send the new points.
  * All the tracking state lives in the engine; this class only wires Android to it.
  */
 class TrackingService : Service() {
@@ -100,7 +100,7 @@ class TrackingService : Service() {
 
         tickJob = scope.launch {
             while (isActive) {
-                delay(BATCH_INTERVAL_MS)
+                delay(PACKET_INTERVAL_MS)
                 engine.tick()
                 updateNotification()
             }
@@ -133,9 +133,9 @@ class TrackingService : Service() {
         val status = engine.status.value
         val text = buildString {
             append(resources.getQuantityString(R.plurals.notification_points, status.pointsSinceStart, status.pointsSinceStart))
-            if (status.pendingBatches > 0) {
+            if (status.pendingPackets > 0) {
                 append(" · ")
-                append(resources.getQuantityString(R.plurals.notification_batches_waiting, status.pendingBatches, status.pendingBatches))
+                append(resources.getQuantityString(R.plurals.notification_packets_waiting, status.pendingPackets, status.pendingPackets))
             }
         }
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
@@ -174,7 +174,7 @@ class TrackingService : Service() {
 
         const val LOCATION_INTERVAL_MS = 3_000L
         const val LOCATION_MIN_INTERVAL_MS = 2_000L
-        const val BATCH_INTERVAL_MS = 30_000L
+        const val PACKET_INTERVAL_MS = 30_000L
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, TrackingService::class.java).setAction(ACTION_START))

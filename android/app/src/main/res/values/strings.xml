@@ -11,9 +11,9 @@
         <item quantity="one">%d point recorded</item>
         <item quantity="other">%d points recorded</item>
     </plurals>
-    <plurals name="tracking_batches_waiting">
-        <item quantity="one">%d batch waiting for network</item>
-        <item quantity="other">%d batches waiting for network</item>
+    <plurals name="tracking_packets_waiting">
+        <item quantity="one">%d packet waiting for network</item>
+        <item quantity="other">%d packets waiting for network</item>
     </plurals>
     <string name="tracking_last_sent_at">Last sent at %s</string>
     <string name="tracking_share_link">Share tracking link</string>
@@ -47,8 +47,8 @@
         <item quantity="one">%d point</item>
         <item quantity="other">%d points</item>
     </plurals>
-    <plurals name="notification_batches_waiting">
-        <item quantity="one">%d batch waiting for network</item>
-        <item quantity="other">%d batches waiting for network</item>
+    <plurals name="notification_packets_waiting">
+        <item quantity="one">%d packet waiting for network</item>
+        <item quantity="other">%d packets waiting for network</item>
     </plurals>
 </resources>

@@ -12,8 +12,8 @@ Questions set aside while building the first simple version of the server. To be
 
 - [ ] Ride start time is the server time at creation; the page shows the first point's time as "Start". Is that the right choice?
 - [ ] Can a cyclist have several rides in progress at the same time? Currently yes (starting a new one does not stop the previous one).
-- [ ] Batches are accepted with any timestamps (past, future, outside the ride); no check that they are consistent.
-- [ ] No rate limiting and no request size limit other than 1000 points per batch.
+- [ ] Packets are accepted with any timestamps (past, future, outside the ride); no check that they are consistent.
+- [ ] No rate limiting and no request size limit other than 1000 points per packet.
 - [ ] Error format is `{"error": "<code>", "message"?: "…"}`: good enough for the app?
 
 ## Tracking page
@@ -29,11 +29,11 @@ Questions set aside while building the first simple version of the server. To be
 - [ ] Deployment: the map uses Stadia Maps "OSM Bright" tiles, free and keyless on localhost only; before deploying, create a free Stadia Maps account and authorise the site's domain.
 - [ ] Deployment: the D1 `database_id` in `wrangler.jsonc` is a placeholder; create the remote database and fill it in before the first deploy.
 - [ ] No CI yet.
-- [ ] Old rides and batches are never deleted (purge story to come).
+- [ ] Old rides and packets are never deleted (purge story to come).
 
 ## Android app
 
-- [ ] Offline queue uses one JSON file per batch instead of Room (simpler, no annotation processing). Keep it?
+- [ ] Offline queue uses one JSON file per packet instead of Room (simpler, no annotation processing). Keep it?
 - [ ] Token is encrypted with an Android Keystore key instead of EncryptedSharedPreferences (deprecated). Update the technical choices doc.
 - [ ] Stop without network: the remaining points are lost and the ride stays open on the server. Retry the stop later?
 - [ ] If the app is killed and Android does not restart the service, the ride stays open on the server; starting a new ride creates a new one without closing the old one.

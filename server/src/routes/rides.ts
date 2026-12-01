@@ -1,10 +1,10 @@
 // Rides API used by the Android app, authenticated with the user's API token.
 import { Hono } from "hono";
 import { randomToken } from "../lib/crypto";
-import { parseBatchPoints } from "../lib/validation";
+import { parsePacketPoints } from "../lib/validation";
 import { requireUser } from "../middleware/auth";
 import type { AppEnv, Ride } from "../models";
-import { insertBatch } from "../repositories/batch";
+import { insertPacket } from "../repositories/packet";
 import { endRide, findRide, insertRide } from "../repositories/ride";
 
 export const rideRoutes = new Hono<AppEnv>();
@@ -23,17 +23,17 @@ rideRoutes.post("/", async (c) => {
   return c.json({ id: ride.id, shareUrl, startedAt: ride.startedAt }, 201);
 });
 
-rideRoutes.post("/:id/batches", async (c) => {
+rideRoutes.post("/:id/packets", async (c) => {
   const ride = await findRide(c.env.DB, c.req.param("id"));
   if (!ride || ride.userId !== c.get("user").id) return c.json({ error: "ride_not_found" }, 404);
   if (ride.endedAt !== null) return c.json({ error: "ride_ended" }, 409);
 
   const body = await c.req.json().catch(() => null);
-  const points = parseBatchPoints(body);
-  if (typeof points === "string") return c.json({ error: "invalid_batch", message: points }, 400);
+  const points = parsePacketPoints(body);
+  if (typeof points === "string") return c.json({ error: "invalid_packet", message: points }, 400);
 
   const t = Math.min(...points.map((p) => p.t));
-  await insertBatch(c.env.DB, ride.id, { t, points }, Date.now());
+  await insertPacket(c.env.DB, ride.id, { t, points }, Date.now());
   return c.body(null, 204);
 });
 

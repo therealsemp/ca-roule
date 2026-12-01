@@ -1,13 +1,13 @@
 package app.caroule.domain
 
 import app.caroule.domain.model.ActiveRide
-import app.caroule.domain.model.Batch
+import app.caroule.domain.model.TrackPointPacket
 import app.caroule.domain.model.TrackPoint
 import app.caroule.domain.model.TrackingProblem
 import app.caroule.domain.model.TrackingStatus
 import app.caroule.domain.model.TrackingStatus.Phase
 import app.caroule.domain.model.User
-import app.caroule.domain.port.BatchQueue
+import app.caroule.domain.port.PacketQueue
 import app.caroule.domain.port.RideServer
 import app.caroule.domain.port.RideStore
 import app.caroule.domain.port.SendResult
@@ -23,7 +23,7 @@ class TrackingEngineTest {
     private val api = FakeRideServer()
     private val store = MemoryRideStore()
     private var now = 1_000L
-    private val engine = TrackingEngine(api, MemoryBatchQueue(), store, clock = { now })
+    private val engine = TrackingEngine(api, MemoryPacketQueue(), store, clock = { now })
     private fun point(t: Long) = TrackPoint(t, 45.0, 5.0, 5.0)
 
     @Test
@@ -58,7 +58,7 @@ class TrackingEngineTest {
     }
 
     @Test
-    fun `status counts the batches waiting for the network, then clears the problem`() = runTest {
+    fun `status counts the packets waiting for the network, then clears the problem`() = runTest {
         engine.start()
         api.online = false
         engine.addPoint(point(1))
@@ -66,7 +66,7 @@ class TrackingEngineTest {
         engine.addPoint(point(2))
         engine.tick()
         engine.status.value.let {
-            assertEquals(2, it.pendingBatches)
+            assertEquals(2, it.pendingPackets)
             assertEquals(TrackingProblem.SendFailed("offline"), it.problem)
             assertNull(it.lastSentAt)
         }
@@ -74,7 +74,7 @@ class TrackingEngineTest {
         api.online = true
         engine.tick()
         engine.status.value.let {
-            assertEquals(0, it.pendingBatches)
+            assertEquals(0, it.pendingPackets)
             assertNull(it.problem)
         }
     }
@@ -107,7 +107,7 @@ class TrackingEngineTest {
     }
 
     @Test
-    fun `tick sends buffered points as batches`() = runTest {
+    fun `tick sends buffered points as packets`() = runTest {
         engine.start()
         engine.addPoint(point(1))
         engine.addPoint(point(2))
@@ -116,7 +116,7 @@ class TrackingEngineTest {
         engine.tick()
 
         assertEquals(listOf(listOf(1L, 2L), listOf(3L)), api.sentTimes())
-        assertEquals(0, engine.status.value.pendingBatches)
+        assertEquals(0, engine.status.value.pendingPackets)
     }
 
     @Test
@@ -127,29 +127,29 @@ class TrackingEngineTest {
     }
 
     @Test
-    fun `batches are kept offline and resent in order`() = runTest {
+    fun `packets are kept offline and resent in order`() = runTest {
         engine.start()
         api.online = false
         engine.addPoint(point(1))
         assertTrue(engine.tick() is FlushResult.Failed)
         engine.addPoint(point(2))
         engine.tick()
-        assertEquals(2, engine.status.value.pendingBatches)
+        assertEquals(2, engine.status.value.pendingPackets)
 
         api.online = true
         engine.addPoint(point(3))
         assertEquals(FlushResult.Done, engine.tick())
         assertEquals(listOf(1L, 2L, 3L), api.sent.map { it.t })
-        assertEquals(0, engine.status.value.pendingBatches)
+        assertEquals(0, engine.status.value.pendingPackets)
     }
 
     @Test
-    fun `a rejected batch is dropped so it does not block the queue`() = runTest {
+    fun `a rejected packet is dropped so it does not block the queue`() = runTest {
         engine.start()
         api.reject = true
         engine.addPoint(point(1))
         assertEquals(FlushResult.Done, engine.tick())
-        assertEquals(0, engine.status.value.pendingBatches)
+        assertEquals(0, engine.status.value.pendingPackets)
     }
 
     @Test
@@ -171,7 +171,7 @@ class TrackingEngineTest {
         assertNull(engine.ride)
         assertEquals(TrackingProblem.StopFailed("offline"), engine.status.value.problem)
         assertEquals(Phase.IDLE, engine.status.value.phase)
-        assertEquals(0, engine.status.value.pendingBatches)
+        assertEquals(0, engine.status.value.pendingPackets)
     }
 
     @Test
@@ -186,7 +186,7 @@ class TrackingEngineTest {
         engine.addPoint(point(1))
         engine.tick()
 
-        val restarted = TrackingEngine(api, MemoryBatchQueue(), store)
+        val restarted = TrackingEngine(api, MemoryPacketQueue(), store)
         assertEquals(ActiveRide("r1", "https://x/s/r1"), restarted.resume())
         assertEquals(Phase.TRACKING, restarted.status.value.phase)
         restarted.addPoint(point(2))
@@ -199,7 +199,7 @@ class TrackingEngineTest {
 private class FakeRideServer : RideServer {
     var online = true
     var reject = false
-    val sent = mutableListOf<Batch>()
+    val sent = mutableListOf<TrackPointPacket>()
     val sentTo = mutableSetOf<String>()
     val stopped = mutableListOf<String>()
 
@@ -219,10 +219,10 @@ private class FakeRideServer : RideServer {
         return ActiveRide("r1", "https://x/s/r1")
     }
 
-    override suspend fun sendBatch(rideId: String, batch: Batch): SendResult {
+    override suspend fun sendPacket(rideId: String, packet: TrackPointPacket): SendResult {
         checkOnline()
         if (reject) return SendResult.REJECTED
-        sent += batch
+        sent += packet
         sentTo += rideId
         return SendResult.ACCEPTED
     }
@@ -244,15 +244,15 @@ private class MemoryRideStore : RideStore {
     }
 }
 
-private class MemoryBatchQueue : BatchQueue {
-    private val batches = sortedMapOf<Long, Batch>()
-    override fun add(batch: Batch) {
-        batches[batch.t] = batch
+private class MemoryPacketQueue : PacketQueue {
+    private val packets = sortedMapOf<Long, TrackPointPacket>()
+    override fun add(packet: TrackPointPacket) {
+        packets[packet.t] = packet
     }
-    override fun oldest() = batches.values.firstOrNull()
-    override fun remove(batch: Batch) {
-        batches.remove(batch.t)
+    override fun oldest() = packets.values.firstOrNull()
+    override fun remove(packet: TrackPointPacket) {
+        packets.remove(packet.t)
     }
-    override fun size() = batches.size
-    override fun clear() = batches.clear()
+    override fun size() = packets.size
+    override fun clear() = packets.clear()
 }

@@ -1,7 +1,7 @@
 package app.caroule.adapter.http
 
 import app.caroule.domain.model.ActiveRide
-import app.caroule.domain.model.Batch
+import app.caroule.domain.model.TrackPointPacket
 import app.caroule.domain.model.ServerSettings
 import app.caroule.domain.model.User
 import app.caroule.domain.port.RideServer
@@ -43,12 +43,12 @@ class HttpRideServer(
     override suspend fun createRide(): ActiveRide =
         call("POST", "/api/rides", emptyBody) { decode<CreatedRide>(it) }.let { ActiveRide(it.id, it.shareUrl) }
 
-    override suspend fun sendBatch(rideId: String, batch: Batch): SendResult =
+    override suspend fun sendPacket(rideId: String, packet: TrackPointPacket): SendResult =
         try {
-            call("POST", "/api/rides/$rideId/batches", json.encodeToString(batch).toRequestBody(jsonType)) {}
+            call("POST", "/api/rides/$rideId/packets", json.encodeToString(packet).toRequestBody(jsonType)) {}
             SendResult.ACCEPTED
         } catch (e: HttpException) {
-            // 400 invalid batch, 404 unknown ride, 409 ride ended: resending would fail again.
+            // 400 invalid packet, 404 unknown ride, 409 ride ended: resending would fail again.
             if (e.status in setOf(400, 404, 409)) SendResult.REJECTED else throw e
         }
 

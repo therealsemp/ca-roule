@@ -11,7 +11,7 @@ Chosen stack: Cloudflare Workers + D1 on the server, Leaflet on the tracking pag
 | Refresh | Polling every 30 s | Consistent with the upload frequency, no server-side state | Server-Sent Events |
 | Android app | Kotlin, Jetpack Compose | Current standard, a single activity is enough | — |
 | Location | FusedLocationProviderClient in a foreground service of type location | Only reliable way to track in the background on Android 14+ (a PWA cannot) | — |
-| Offline queue | Room | Persists unsent batches, survives an app restart | DataStore or file |
+| Offline queue | Room | Persists unsent packets, survives an app restart | DataStore or file |
 | Android networking | Retrofit or Ktor client, kotlinx.serialization | Standard and lightweight | OkHttp alone |
 | Token storage | EncryptedSharedPreferences or Keystore | Token encrypted at rest | — |
 | E-mail | Resend or Brevo, called over HTTP from the Worker | Free tiers far beyond a few e-mails per week | Android share only (US5) |
@@ -38,7 +38,7 @@ ca-roule/
 │   ├── roadmap.md
 │   ├── open-questions.md    ← questions set aside, to decide one by one
 │   ├── stories/             ← one user story per file (index in README.md)
-│   └── api.md               ← batch format, routes, error codes
+│   └── api.md               ← packet format, routes, error codes
 ├── server/                  ← Cloudflare Worker (TypeScript, Hono)
 │   ├── src/
 │   ├── public/              ← tracking page (HTML, JS, Leaflet)
@@ -55,5 +55,5 @@ ca-roule/
 
 - Android Studio opens the `android/` folder directly as a project.
 - One `.gitignore` per folder: `node_modules` and `.wrangler` on the server side; `build`, `.gradle` and `local.properties` on the Android side. Never commit tokens or API keys.
-- `docs/api.md` is the single source of truth for the batch format; a shared JSON schema may complement it.
+- `docs/api.md` is the single source of truth for the packet format; a shared JSON schema may complement it.
 - In CI, filter by path: `server/` triggers the Worker deployment, `android/` triggers the APK build.

@@ -1,12 +1,12 @@
 package app.caroule.domain
 
 import app.caroule.domain.model.ActiveRide
-import app.caroule.domain.model.Batch
+import app.caroule.domain.model.TrackPointPacket
 import app.caroule.domain.model.TrackPoint
 import app.caroule.domain.model.TrackingProblem
 import app.caroule.domain.model.TrackingStatus
 import app.caroule.domain.model.TrackingStatus.Phase
-import app.caroule.domain.port.BatchQueue
+import app.caroule.domain.port.PacketQueue
 import app.caroule.domain.port.RideServer
 import app.caroule.domain.port.RideStore
 import java.io.IOException
@@ -19,13 +19,13 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Tracking logic, independent of Android: starts and stops the ride, collects points, cuts them into
- * batches, queues the batches and sends them in chronological order. Publishes its [status].
+ * packets, queues the packets and sends them in chronological order. Publishes its [status].
  *
  * Thread-safety: [addPoint] and [report] may be called from any thread; the other operations are serialised.
  */
 class TrackingEngine(
     private val server: RideServer,
-    private val queue: BatchQueue,
+    private val queue: PacketQueue,
     private val store: RideStore,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
@@ -62,7 +62,7 @@ class TrackingEngine(
     /** Picks up the ride in progress after the app process was restarted. Returns null if there is none. */
     fun resume(): ActiveRide? {
         val ride = store.load() ?: return null
-        _status.update { it.copy(phase = Phase.TRACKING, shareUrl = ride.shareUrl, pendingBatches = queue.size()) }
+        _status.update { it.copy(phase = Phase.TRACKING, shareUrl = ride.shareUrl, pendingPackets = queue.size()) }
         return ride
     }
 
@@ -75,15 +75,15 @@ class TrackingEngine(
         _status.update { it.copy(problem = problem) }
     }
 
-    /** Moves the buffered points into a new queued batch, then sends everything queued. */
+    /** Moves the buffered points into a new queued packet, then sends everything queued. */
     suspend fun tick(): FlushResult = mutex.withLock {
-        cutBatch()
+        cutPacket()
         val result = flush()
         _status.update {
             when (result) {
-                FlushResult.Done -> it.copy(pendingBatches = 0, lastSentAt = clock(), problem = null)
+                FlushResult.Done -> it.copy(pendingPackets = 0, lastSentAt = clock(), problem = null)
                 is FlushResult.Failed ->
-                    it.copy(pendingBatches = queue.size(), problem = TrackingProblem.SendFailed(result.error.message))
+                    it.copy(pendingPackets = queue.size(), problem = TrackingProblem.SendFailed(result.error.message))
             }
         }
         result
@@ -98,7 +98,7 @@ class TrackingEngine(
         return mutex.withLock {
             var result: FlushResult = FlushResult.Done
             store.load()?.let { ride ->
-                cutBatch()
+                cutPacket()
                 result = flush()
                 try {
                     server.stopRide(ride.id)
@@ -124,24 +124,24 @@ class TrackingEngine(
         }
     }
 
-    private fun cutBatch() {
+    private fun cutPacket() {
         if (store.load() == null) return
         val points = synchronized(buffer) { buffer.toList().also { buffer.clear() } }
-        if (points.isNotEmpty()) queue.add(Batch(points))
+        if (points.isNotEmpty()) queue.add(TrackPointPacket(points))
     }
 
-    /** Sends queued batches oldest first, stopping at the first one that must be retried. */
+    /** Sends queued packets oldest first, stopping at the first one that must be retried. */
     private suspend fun flush(): FlushResult {
         val ride = store.load() ?: return FlushResult.Done
         while (true) {
-            val batch = queue.oldest() ?: return FlushResult.Done
+            val packet = queue.oldest() ?: return FlushResult.Done
             try {
-                // Accepted or rejected for good (SendResult): in both cases the batch leaves the queue.
-                server.sendBatch(ride.id, batch)
+                // Accepted or rejected for good (SendResult): in both cases the packet leaves the queue.
+                server.sendPacket(ride.id, packet)
             } catch (e: IOException) {
                 return FlushResult.Failed(e)
             }
-            queue.remove(batch)
+            queue.remove(packet)
         }
     }
 }

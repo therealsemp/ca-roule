@@ -87,8 +87,8 @@ fun TrackingScreen(
 
         if (status.phase == Phase.TRACKING) {
             Text(pluralStringResource(R.plurals.tracking_points_recorded, status.pointsSinceStart, status.pointsSinceStart))
-            if (status.pendingBatches > 0) {
-                Text(pluralStringResource(R.plurals.tracking_batches_waiting, status.pendingBatches, status.pendingBatches))
+            if (status.pendingPackets > 0) {
+                Text(pluralStringResource(R.plurals.tracking_packets_waiting, status.pendingPackets, status.pendingPackets))
             }
             status.lastSentAt?.let { Text(stringResource(R.string.tracking_last_sent_at, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)))) }
         }

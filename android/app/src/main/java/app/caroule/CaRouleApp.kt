@@ -2,7 +2,7 @@ package app.caroule
 
 import android.app.Application
 import app.caroule.adapter.http.HttpRideServer
-import app.caroule.adapter.storage.FileBatchQueue
+import app.caroule.adapter.storage.FilePacketQueue
 import app.caroule.adapter.storage.PrefsRideStore
 import app.caroule.adapter.storage.PrefsSettingsStore
 import app.caroule.domain.TrackingEngine
@@ -27,7 +27,7 @@ class CaRouleApp : Application() {
 
     /** The single engine of the app: the tracking service drives it, the screens observe its status. */
     val engine by lazy {
-        TrackingEngine(HttpRideServer(settings::load, http), FileBatchQueue(File(filesDir, "batches")), PrefsRideStore(this))
+        TrackingEngine(HttpRideServer(settings::load, http), FilePacketQueue(File(filesDir, "packets")), PrefsRideStore(this))
     }
 
     /** A server for settings not saved yet ("Test connection"). */

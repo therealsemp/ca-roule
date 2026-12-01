@@ -33,8 +33,8 @@ async function startRide(token = ALICE_TOKEN): Promise<{ id: string; shareUrl: s
   return res.json();
 }
 
-function sendBatch(rideId: string, points: unknown[], token = ALICE_TOKEN): Promise<Response> {
-  return call(`/api/rides/${rideId}/batches`, { method: "POST", token, json: { points } });
+function sendPacket(rideId: string, points: unknown[], token = ALICE_TOKEN): Promise<Response> {
+  return call(`/api/rides/${rideId}/packets`, { method: "POST", token, json: { points } });
 }
 
 const stop = (rideId: string, token = ALICE_TOKEN) => call(`/api/rides/${rideId}/stop`, { method: "POST", token });
@@ -43,7 +43,7 @@ interface View {
   cyclist: string;
   startedAt: number;
   endedAt: number | null;
-  batches: { t: number; points: unknown[] }[];
+  packets: { t: number; points: unknown[] }[];
 }
 const view = async (rideId: string, after?: number): Promise<View> =>
   (await call(`/api/view/${rideId}${after === undefined ? "" : `?after=${after}`}`)).json();
@@ -51,7 +51,7 @@ const view = async (rideId: string, after?: number): Promise<View> =>
 const point = (t: number, acc: number | null = 5) => ({ t, lat: 45.0, lon: 5.0, acc });
 
 beforeEach(async () => {
-  await env.DB.batch(["batch", "ride", "token", "user"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["packet", "ride", "token", "user"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   await createUser("Alice", ALICE_TOKEN);
   await createUser("Bob", BOB_TOKEN);
 });
@@ -91,49 +91,49 @@ describe("rides", () => {
     expect(data.startedAt).toBeGreaterThanOrEqual(before);
   });
 
-  it("stores batches and serves them on the public view, identified by their first point", async () => {
+  it("stores packets and serves them on the public view, identified by their first point", async () => {
     const ride = await startRide();
-    expect((await sendBatch(ride.id, [point(1000), point(2000)])).status).toBe(204);
-    expect((await sendBatch(ride.id, [point(3000)])).status).toBe(204);
+    expect((await sendPacket(ride.id, [point(1000), point(2000)])).status).toBe(204);
+    expect((await sendPacket(ride.id, [point(3000)])).status).toBe(204);
 
     const v = await view(ride.id);
     expect(v.cyclist).toBe("Alice");
     expect(v.endedAt).toBeNull();
-    expect(v.batches).toEqual([
+    expect(v.packets).toEqual([
       { t: 1000, points: [point(1000), point(2000)] },
       { t: 3000, points: [point(3000)] },
     ]);
   });
 
-  it("uses the earliest point as batch time, even if points are unordered", async () => {
+  it("uses the earliest point as packet time, even if points are unordered", async () => {
     const ride = await startRide();
-    await sendBatch(ride.id, [point(2000), point(1000)]);
-    expect((await view(ride.id)).batches.map((b) => b.t)).toEqual([1000]);
+    await sendPacket(ride.id, [point(2000), point(1000)]);
+    expect((await view(ride.id)).packets.map((p) => p.t)).toEqual([1000]);
   });
 
-  it("serves only batches after the given time", async () => {
+  it("serves only packets after the given time", async () => {
     const ride = await startRide();
-    for (const t of [1000, 2000, 3000]) await sendBatch(ride.id, [point(t)]);
-    expect((await view(ride.id, 2000)).batches.map((b) => b.t)).toEqual([3000]);
+    for (const t of [1000, 2000, 3000]) await sendPacket(ride.id, [point(t)]);
+    expect((await view(ride.id, 2000)).packets.map((p) => p.t)).toEqual([3000]);
   });
 
-  it("ignores a batch resent with the same first point", async () => {
+  it("ignores a packet resent with the same first point", async () => {
     const ride = await startRide();
-    await sendBatch(ride.id, [point(1000)]);
-    expect((await sendBatch(ride.id, [point(1000), point(1500)])).status).toBe(204);
-    expect((await view(ride.id)).batches).toEqual([{ t: 1000, points: [point(1000)] }]);
+    await sendPacket(ride.id, [point(1000)]);
+    expect((await sendPacket(ride.id, [point(1000), point(1500)])).status).toBe(204);
+    expect((await view(ride.id)).packets).toEqual([{ t: 1000, points: [point(1000)] }]);
   });
 
   it("accepts a missing or null accuracy, and drops unknown fields", async () => {
     const ride = await startRide();
-    await sendBatch(ride.id, [{ t: 1000, lat: 45, lon: 5 }, { t: 2000, lat: 45, lon: 5, acc: null, extra: "x" }]);
-    expect((await view(ride.id)).batches[0]!.points).toEqual([
+    await sendPacket(ride.id, [{ t: 1000, lat: 45, lon: 5 }, { t: 2000, lat: 45, lon: 5, acc: null, extra: "x" }]);
+    expect((await view(ride.id)).packets[0]!.points).toEqual([
       { t: 1000, lat: 45, lon: 5, acc: null },
       { t: 2000, lat: 45, lon: 5, acc: null },
     ]);
   });
 
-  it("rejects invalid batches", async () => {
+  it("rejects invalid packets", async () => {
     const ride = await startRide();
     const invalid = [
       { points: [] },
@@ -145,10 +145,10 @@ describe("rides", () => {
       "not an object",
     ];
     for (const json of invalid) {
-      const res = await call(`/api/rides/${ride.id}/batches`, { method: "POST", token: ALICE_TOKEN, json });
+      const res = await call(`/api/rides/${ride.id}/packets`, { method: "POST", token: ALICE_TOKEN, json });
       expect(res.status, JSON.stringify(json)).toBe(400);
     }
-    const malformed = await call(`/api/rides/${ride.id}/batches`, {
+    const malformed = await call(`/api/rides/${ride.id}/packets`, {
       method: "POST",
       token: ALICE_TOKEN,
       headers: { "Content-Type": "application/json" },
@@ -159,28 +159,28 @@ describe("rides", () => {
 
   it("does not let a user write to another user's ride", async () => {
     const ride = await startRide(ALICE_TOKEN);
-    expect((await sendBatch(ride.id, [point(1000)], BOB_TOKEN)).status).toBe(404);
+    expect((await sendPacket(ride.id, [point(1000)], BOB_TOKEN)).status).toBe(404);
     expect((await stop(ride.id, BOB_TOKEN)).status).toBe(404);
   });
 
   it("returns 404 for an unknown ride", async () => {
-    expect((await sendBatch("unknown", [point(1000)])).status).toBe(404);
+    expect((await sendPacket("unknown", [point(1000)])).status).toBe(404);
     expect((await call("/api/view/unknown")).status).toBe(404);
   });
 
-  it("stops a ride, keeps the first end time and refuses new batches", async () => {
+  it("stops a ride, keeps the first end time and refuses new packets", async () => {
     const ride = await startRide();
-    await sendBatch(ride.id, [point(1000)]);
+    await sendPacket(ride.id, [point(1000)]);
 
     const first = await (await stop(ride.id)).json<{ endedAt: number }>();
     const second = await (await stop(ride.id)).json<{ endedAt: number }>();
     expect(second.endedAt).toBe(first.endedAt);
 
-    expect((await sendBatch(ride.id, [point(2000)])).status).toBe(409);
+    expect((await sendPacket(ride.id, [point(2000)])).status).toBe(409);
 
     const v = await view(ride.id);
     expect(v.endedAt).toBe(first.endedAt);
-    expect(v.batches).toHaveLength(1);
+    expect(v.packets).toHaveLength(1);
   });
 });
 

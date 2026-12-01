@@ -25,7 +25,7 @@ export interface TrackPoint {
 }
 
 /** A group of points uploaded together, identified within its ride by the time of its first point. */
-export interface Batch {
+export interface TrackPointPacket {
   t: number;
   points: TrackPoint[];
 }

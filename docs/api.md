@@ -31,13 +31,13 @@ A GPS fix, as a JSON object:
 
 Unknown fields are ignored and not stored, so new optional fields can be added without breaking older servers.
 
-## Batch
+## TrackPointPacket
 
-Points are uploaded in batches (about every 30 s). A batch is identified within its ride by **the time of its earliest point** (`t`):
-- resending a batch after a network error is harmless: a batch with the same `t` is already stored, the resend is ignored;
-- the tracking page reads "the batches after time X".
+Points are uploaded in packets (about every 30 s). A packet is identified within its ride by **the time of its earliest point** (`t`):
+- resending a packet after a network error is harmless: a packet with the same `t` is already stored, the resend is ignored;
+- the tracking page reads "the packets after time X".
 
-The app must send its batches in chronological order, one at a time.
+The app must send its packets in chronological order, one at a time.
 
 ## App routes
 
@@ -58,9 +58,9 @@ Starts a ride. No body.
 
 `shareUrl` is the link to send to followers.
 
-### `POST /api/rides/:id/batches`
+### `POST /api/rides/:id/packets`
 
-Sends a batch of 1 to 1000 points.
+Sends a packet of 1 to 1000 points.
 
 ```json
 { "points": [{ "t": 1764264003000, "lat": 45.0001, "lon": 5.0002, "acc": 4.5 }, { "t": 1764264006000, "lat": 45.0003, "lon": 5.0004, "acc": null }] }
@@ -69,7 +69,7 @@ Sends a batch of 1 to 1000 points.
 | Response | Meaning |
 | --- | --- |
 | `204` | Stored, or already stored (resend). |
-| `400 {"error": "invalid_batch", "message": "…"}` | Body invalid. |
+| `400 {"error": "invalid_packet", "message": "…"}` | Body invalid. |
 | `404 {"error": "ride_not_found"}` | Unknown ride, or ride of another user. |
 | `409 {"error": "ride_ended"}` | The ride is already stopped. |
 
@@ -87,14 +87,14 @@ Tracking page (HTML). It polls the route below every 30 s and computes the stats
 
 ### `GET /api/view/:rideId?after=<t>`
 
-Ride state and the batches whose `t` is greater than `after` (all batches if omitted), oldest first.
+Ride state and the packets whose `t` is greater than `after` (all packets if omitted), oldest first.
 
 ```json
 {
   "cyclist": "Julien",
   "startedAt": 1764264000000,
   "endedAt": null,
-  "batches": [{ "t": 1764264003000, "points": [{ "t": 1764264003000, "lat": 45.0001, "lon": 5.0002, "acc": 4.5 }] }]
+  "packets": [{ "t": 1764264003000, "points": [{ "t": 1764264003000, "lat": 45.0001, "lon": 5.0002, "acc": 4.5 }] }]
 }
 ```
 

@@ -15,12 +15,13 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
   `src/routes/` one file per URL resource (`users.ts`, `rides.ts`; `tracking.ts` for the public page);
   `src/middleware/`; `src/repositories/` the SQL, one file per table, mapping snake_case rows to camelCase models;
   `src/lib/` helpers.
-- Naming: SQL tables are singular (`user`, `token`, `ride`, `batch`); URL resources are plural (`/api/rides`).
+- Naming: SQL tables are singular (`user`, `token`, `ride`, `packet`); URL resources are plural (`/api/rides`).
 - Vocabulary: a **ride** (never "session"); a ride's random id is also its share link. Points are `TrackPoint`
-  objects `{t, lat, lon, acc}`; a batch is identified by the time of its earliest point.
+  objects `{t, lat, lon, acc}`, uploaded in **packets** (`TrackPointPacket`, never "batch"); a packet is identified
+  by the time of its earliest point.
 - `npm test` (Vitest in the Workers runtime), `npm run typecheck`, `npm run dev`.
 - Schema changes: new file in `server/migrations/`, never edit an applied one. Run `npm run types` after changing `wrangler.jsonc`.
-- Design rule: the server stores and serves raw batches, the tracking page (`server/public/`) computes the stats. Stats logic lives in `public/stats.js` and is unit-tested.
+- Design rule: the server stores and serves raw packets, the tracking page (`server/public/`) computes the stats. Stats logic lives in `public/stats.js` and is unit-tested.
 - Timestamps are epoch milliseconds everywhere. User tokens are stored as SHA-256 hashes only.
 - Admin: `npm run admin -- create-user <email> <first name>|rotate-token <email>|list-users` (`--remote` for production).
 

@@ -2,11 +2,11 @@
 //
 //   CAROULE_TOKEN=<token> node tools/replay-gpx.ts <file.gpx> [--url http://localhost:8787] [--speed 10] [--no-stop]
 //
-// Starts a ride, sends the points in batches of 30 s of ride time, then stops the ride.
+// Starts a ride, sends the points in packets of 30 s of ride time, then stops the ride.
 // Ctrl+C stops the ride early (a second Ctrl+C quits at once).
 // --no-stop never stops the ride, at the end or on Ctrl+C: it simulates a phone that loses the
 // network or shuts down, the tracking page then shows "No news" after 5 min.
-// Point timestamps are shifted so that the ride starts now. --speed N sends batches N times
+// Point timestamps are shifted so that the ride starts now. --speed N sends packets N times
 // faster than real time (timestamps keep the real ride pace, so speeds stay realistic).
 import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -19,7 +19,7 @@ interface TrackPoint {
   acc: number | null;
 }
 
-const BATCH_SPAN_MS = 30_000;
+const PACKET_SPAN_MS = 30_000;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -53,14 +53,14 @@ function parseGpx(xml: string): TrackPoint[] {
   return points;
 }
 
-function toBatches(points: TrackPoint[]): TrackPoint[][] {
-  const batches: TrackPoint[][] = [];
+function toPackets(points: TrackPoint[]): TrackPoint[][] {
+  const packets: TrackPoint[][] = [];
   for (const p of points) {
-    const current = batches.at(-1);
-    if (current && p.t - current[0]!.t < BATCH_SPAN_MS) current.push(p);
-    else batches.push([p]);
+    const current = packets.at(-1);
+    if (current && p.t - current[0]!.t < PACKET_SPAN_MS) current.push(p);
+    else packets.push([p]);
   }
-  return batches;
+  return packets;
 }
 
 async function api(path: string, body?: unknown): Promise<Response> {
@@ -79,27 +79,27 @@ if (gpxPoints.length === 0) {
   process.exit(1);
 }
 const shift = Date.now() - gpxPoints[0]!.t;
-const batches = toBatches(gpxPoints.map((p) => ({ ...p, t: p.t + shift })));
+const packets = toPackets(gpxPoints.map((p) => ({ ...p, t: p.t + shift })));
 
 const ride = (await (await api("/api/rides")).json()) as { id: string; shareUrl: string };
 console.log(`Ride ${ride.id}\nTracking page: ${ride.shareUrl}\n`);
-console.log(`${gpxPoints.length} points in ${batches.length} batches, one every ${BATCH_SPAN_MS / 1000 / speed} s`);
+console.log(`${gpxPoints.length} points in ${packets.length} packets, one every ${PACKET_SPAN_MS / 1000 / speed} s`);
 
-// First Ctrl+C: interrupt the replay (the batch being sent is finished first). Second one: quit at once.
+// First Ctrl+C: interrupt the replay (the packet being sent is finished first). Second one: quit at once.
 const interrupt = new AbortController();
 process.on("SIGINT", () => {
   if (interrupt.signal.aborted) process.exit(130);
   interrupt.abort();
 });
 
-for (const [i, points] of batches.entries()) {
-  if (i > 0) await sleep(BATCH_SPAN_MS / speed, undefined, { signal: interrupt.signal }).catch(() => {});
+for (const [i, points] of packets.entries()) {
+  if (i > 0) await sleep(PACKET_SPAN_MS / speed, undefined, { signal: interrupt.signal }).catch(() => {});
   if (interrupt.signal.aborted) {
-    console.log(`\nInterrupted after ${i}/${batches.length} batches.`);
+    console.log(`\nInterrupted after ${i}/${packets.length} packets.`);
     break;
   }
-  await api(`/api/rides/${ride.id}/batches`, { points });
-  console.log(`  batch ${i + 1}/${batches.length} sent (${points.length} points)`);
+  await api(`/api/rides/${ride.id}/packets`, { points });
+  console.log(`  packet ${i + 1}/${packets.length} sent (${points.length} points)`);
 }
 
 if (values["no-stop"]) {

@@ -1,14 +1,14 @@
 import type { TrackPoint } from "../models";
 
-export const MAX_POINTS_PER_BATCH = 1000;
+export const MAX_POINTS_PER_PACKET = 1000;
 
-/** Validates the points of a batch sent by the app. Returns the points, or an error message. */
-export function parseBatchPoints(body: unknown): TrackPoint[] | string {
+/** Validates the points of a packet sent by the app. Returns the points, or an error message. */
+export function parsePacketPoints(body: unknown): TrackPoint[] | string {
   if (typeof body !== "object" || body === null) return "body must be a JSON object";
   const { points } = body as Record<string, unknown>;
 
   if (!Array.isArray(points) || points.length === 0) return "points must be a non-empty array";
-  if (points.length > MAX_POINTS_PER_BATCH) return `points must contain at most ${MAX_POINTS_PER_BATCH} items`;
+  if (points.length > MAX_POINTS_PER_PACKET) return `points must contain at most ${MAX_POINTS_PER_PACKET} items`;
 
   const parsed: TrackPoint[] = [];
   for (const [i, p] of points.entries()) {
