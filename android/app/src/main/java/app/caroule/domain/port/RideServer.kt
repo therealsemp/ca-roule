@@ -5,17 +5,26 @@ import app.caroule.domain.model.TrackPointPacket
 import app.caroule.domain.model.User
 import java.io.IOException
 
-/** The Ça roule server (docs/api.md). Every call throws [IOException] when the server cannot be reached. */
+/**
+ * The Ça roule server (docs/api.md). Every call throws [IOException] when the server cannot be reached, and
+ * [TokenRejectedException] when it refuses the token.
+ */
 interface RideServer {
     suspend fun me(): User
 
     suspend fun createRide(): ActiveRide
 
-    /** Throws [IOException] when the packet should be retried later (network error, server error, bad token). */
+    /**
+     * Throws [TokenRejectedException] when the token is refused (retry only with other settings), and
+     * [IOException] when the packet should be retried later (network or server error).
+     */
     suspend fun sendTrackPointPacket(rideId: String, packet: TrackPointPacket): SendResult
 
     suspend fun stopRide(rideId: String)
 }
+
+/** The server refused the token (missing, unknown or replaced): retrying with the same settings cannot work. */
+class TokenRejectedException(message: String) : IOException(message)
 
 /** Outcome of sending a packet. */
 enum class SendResult {

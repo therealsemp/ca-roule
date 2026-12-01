@@ -6,6 +6,7 @@ import app.caroule.domain.model.ServerSettings
 import app.caroule.domain.model.TrackPoint
 import app.caroule.domain.model.User
 import app.caroule.domain.port.SendResult
+import app.caroule.domain.port.TokenRejectedException
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -46,7 +47,7 @@ class HttpRideServerTest {
     @Test
     fun `createRide returns the ride and its share link`() = runTest {
         respond(201, """{"id":"abc","shareUrl":"https://x/s/t","startedAt":42}""")
-        assertEquals(ActiveRide("abc", "https://x/s/t"), client.createRide())
+        assertEquals(ActiveRide("abc", "https://x/s/t", 42), client.createRide())
         val request = server.takeRequest()
         assertEquals("POST", request.method)
         assertEquals("/api/rides", request.target)
@@ -80,14 +81,30 @@ class HttpRideServerTest {
     }
 
     @Test
-    fun `sendTrackPointPacket throws on errors worth retrying`() = runTest {
-        for (code in listOf(401, 500)) {
-            respond(code)
+    fun `sendTrackPointPacket throws on server errors, to be retried`() = runTest {
+        respond(500)
+        try {
+            client.sendTrackPointPacket("abc", packet)
+            fail("expected HttpException")
+        } catch (e: HttpException) {
+            assertEquals(500, e.status)
+        }
+    }
+
+    @Test
+    fun `a refused token is reported as such by every call`() = runTest {
+        val calls = listOf<suspend () -> Unit>(
+            { client.me() },
+            { client.createRide() },
+            { client.sendTrackPointPacket("abc", packet) },
+            { client.stopRide("abc") },
+        )
+        for (call in calls) {
+            respond(401, """{"error":"unauthorized"}""")
             try {
-                client.sendTrackPointPacket("abc", packet)
-                fail("expected HttpException for $code")
-            } catch (e: HttpException) {
-                assertEquals(code, e.status)
+                call()
+                fail("expected TokenRejectedException")
+            } catch (_: TokenRejectedException) {
             }
         }
     }

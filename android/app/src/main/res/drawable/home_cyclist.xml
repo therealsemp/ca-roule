@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Silhouette of a road cyclist climbing to the right, after the brand mockup: rider leaning forward, head on the
+     shoulders, tapered limbs with the knees solved for the pedal positions; realistic bike (wheelbase about 1.45
+     wheel diameters). Generated shapes, one path per shape (overlapping sub-paths of
+     opposite directions would cut holes), one colour, tinted from Compose; the wheels touch the bottom of the
+     viewport. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="56dp"
+    android:height="48dp"
+    android:viewportWidth="56"
+    android:viewportHeight="48">
+    <!-- Wheels -->
+    <path android:pathData="M2.10,39.00 a8.9,8.9 0 1,0 17.80,0 a8.9,8.9 0 1,0 -17.80,0 M29.60,39.00 a8.9,8.9 0 1,0 17.80,0 a8.9,8.9 0 1,0 -17.80,0" android:strokeColor="#FF000000" android:strokeWidth="2" />
+    <path android:pathData="M10.10,39.00 a0.9,0.9 0 1,0 1.80,0 a0.9,0.9 0 1,0 -1.80,0" android:fillColor="#FF000000" />
+    <path android:pathData="M37.60,39.00 a0.9,0.9 0 1,0 1.80,0 a0.9,0.9 0 1,0 -1.80,0" android:fillColor="#FF000000" />
+    <path android:pathData="M19.60,40.20 a1.8,1.8 0 1,0 3.60,0 a1.8,1.8 0 1,0 -3.60,0" android:fillColor="#FF000000" />
+    <!-- Frame: chainstay, seat tube, seatstay, top tube, head tube, down tube, fork; seatpost, saddle, stem, drop bar -->
+    <path android:pathData="M11,39 L21.4,40.2 L20.4,26.6 L11,39 M20.4,26.6 L36.8,27.2 L37.6,31.0 L21.4,40.2 M37.6,31.0 L38.5,39"
+        android:strokeColor="#FF000000" android:strokeWidth="1.7" android:strokeLineJoin="round" />
+    <path android:pathData="M20.4,26.6 L20.2,24.6 M17.6,24.4 L22.8,24.1 M36.8,27.2 L39.6,26.4 Q41.8,26.6 41.4,29.4 L40.2,30.8"
+        android:strokeColor="#FF000000" android:strokeWidth="1.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M19.30,43.84 L23.50,36.56" android:strokeColor="#FF000000" android:strokeWidth="1.1" />
+    <!-- Back leg and shoe -->
+    <path android:pathData="M18.43,23.62 L24.16,33.74 L26.87,32.47 L22.77,21.58 Z" android:fillColor="#FF000000" />
+    <path android:pathData="M24.02,33.11 a1.5,1.5 0 1,0 3.00,0 a1.5,1.5 0 1,0 -3.00,0" android:fillColor="#FF000000" />
+    <path android:pathData="M24.22,32.36 L18.65,43.46 L19.95,44.21 L26.81,33.86 Z" android:fillColor="#FF000000" />
+    <path android:pathData="M17.90,42.94 L22.10,44.14 L21.90,44.94 L18.10,44.24 Z" android:fillColor="#FF000000" />
+    <!-- Torso leaning forward: rounded back, slightly rounded belly, wider at the shoulders -->
+    <path android:pathData="M18.6,23.6 Q19.4,19.6 23.6,16.4 Q29.4,11.2 35.6,10.8 Q38.2,11 37.9,13.8 Q37.4,16.2 35,17 Q31.6,19.6 27.6,22.6 Q25.2,24.6 22.4,25 Q19.8,25.4 18.6,23.6 Z" android:fillColor="#FF000000" />
+    <!-- Head with a road helmet (dome, short tail, visor), and neck -->
+    <path android:pathData="M36.2,10.6 a2.8,2.8 0 1,0 5.6,0 a2.8,2.8 0 1,0 -5.6,0" android:fillColor="#FF000000" />
+    <path android:pathData="M34.6,9.6 Q35.2,5.8 39.2,5.6 Q42.4,5.6 42.8,8.6 L42.2,9.4 L37.4,9 Z" android:fillColor="#FF000000" />
+    <path android:pathData="M36.4,11.8 L38.4,12.2 L37.4,14.2 L35.4,13.4 Z" android:fillColor="#FF000000" />
+    <!-- Front leg, knee up, and shoe -->
+    <path android:pathData="M19.62,25.01 L30.75,28.45 L31.95,25.48 L21.58,20.19 Z" android:fillColor="#FF000000" />
+    <path android:pathData="M29.75,26.96 a1.6,1.6 0 1,0 3.20,0 a1.6,1.6 0 1,0 -3.20,0" android:fillColor="#FF000000" />
+    <path android:pathData="M30.19,26.01 L22.92,36.09 L24.08,37.04 L32.51,27.91 Z" android:fillColor="#FF000000" />
+    <path android:pathData="M22.10,35.66 L26.30,36.86 L26.10,37.66 L22.30,36.96 Z" android:fillColor="#FF000000" />
+    <!-- Arm, well bent: elbow down, forearm forward to the hoods -->
+    <path android:pathData="M34.30,13.49 L35.10,20.26 L37.30,20.14 L37.30,13.31 Z" android:fillColor="#FF000000" />
+    <path android:pathData="M35.10,20.20 a1.1,1.1 0 1,0 2.20,0 a1.1,1.1 0 1,0 -2.20,0" android:fillColor="#FF000000" />
+    <path android:pathData="M35.40,20.80 L40.24,26.82 L41.36,25.98 L37.00,19.60 Z" android:fillColor="#FF000000" />
+    <path android:pathData="M39.90,26.40 a0.9,0.9 0 1,0 1.80,0 a0.9,0.9 0 1,0 -1.80,0" android:fillColor="#FF000000" />
+</vector>

@@ -53,6 +53,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.rotate as rotateDrawing
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
@@ -83,6 +86,8 @@ private const val GPS_STALE_MS = 15_000L
 @Composable
 fun TrackingScreen(
     status: StateFlow<TrackingStatus>,
+    /** The cyclist's first name for the home title, null if unknown. */
+    firstName: String?,
     onPermissionDenied: () -> Unit,
     onEditSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -102,6 +107,7 @@ fun TrackingScreen(
     when (status.phase) {
         Phase.IDLE, Phase.STARTING -> HomeContent(
             status = status,
+            firstName = firstName,
             onStart = {
                 if (hasLocationPermission(context)) TrackingService.start(context)
                 else requestPermissions.launch(permissions.toTypedArray())
@@ -111,6 +117,7 @@ fun TrackingScreen(
         )
         Phase.TRACKING, Phase.STOPPING -> RideContent(
             status = status,
+            onEditSettings = onEditSettings,
             onStop = { TrackingService.stop(context) },
             onShare = { url -> shareLink(context, url) },
             modifier = modifier,
@@ -121,14 +128,20 @@ fun TrackingScreen(
 // --- Home ------------------------------------------------------------------------------------
 
 @Composable
-private fun HomeContent(status: TrackingStatus, onStart: () -> Unit, onEditSettings: () -> Unit, modifier: Modifier) {
+private fun HomeContent(
+    status: TrackingStatus,
+    firstName: String?,
+    onStart: () -> Unit,
+    onEditSettings: () -> Unit,
+    modifier: Modifier,
+) {
     val starting = status.phase == Phase.STARTING
     Box(
         modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(0.45f to brand.background, 1f to brand.backgroundGlow)),
     ) {
-        Hills(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(220.dp))
+        Hills(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(300.dp))
 
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp),
@@ -146,16 +159,20 @@ private fun HomeContent(status: TrackingStatus, onStart: () -> Unit, onEditSetti
             Spacer(Modifier.weight(1f))
             Image(painterResource(R.drawable.logo_mark), contentDescription = null, modifier = Modifier.size(132.dp))
             Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.tracking_home_brand), style = MaterialTheme.typography.displayLarge, color = brand.text)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.tracking_home_tagline),
-                style = MaterialTheme.typography.titleMedium,
-                color = brand.violetText,
-            )
-            Spacer(Modifier.weight(1f))
+            if (firstName == null) {
+                Text(stringResource(R.string.tracking_home_question), style = MaterialTheme.typography.displayLarge, color = brand.text)
+            } else {
+                Text(stringResource(R.string.tracking_home_greeting), style = MaterialTheme.typography.displayLarge, color = brand.text)
+                Text(
+                    stringResource(R.string.tracking_home_name, firstName),
+                    style = MaterialTheme.typography.displayMedium,
+                    color = brand.violetText,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Spacer(Modifier.height(48.dp))
 
-            status.problem?.let { ProblemCard(it) }
+            status.problem?.let { ProblemCard(it, onEditSettings) }
             Spacer(Modifier.height(16.dp))
             Button(
                 onClick = onStart,
@@ -177,53 +194,88 @@ private fun HomeContent(status: TrackingStatus, onStart: () -> Unit, onEditSetti
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
-            Spacer(Modifier.height(120.dp))
+            // The free space goes below the button, then the hills keep their own room.
+            Spacer(Modifier.weight(0.6f))
+            Spacer(Modifier.height(170.dp))
         }
     }
 }
 
-/** Two hills and a cyclist at the bottom of the home screen. */
+/**
+ * Bottom of the home screen: a light rising between two mountains, and a cyclist climbing the dark front slope
+ * in the middle, as a silhouette.
+ */
 @Composable
 private fun Hills(modifier: Modifier) {
-    val back = brand.violet.copy(alpha = if (brand.isDark) 0.45f else 0.22f)
-    val front = if (brand.isDark) Color(0xFF0E0C16) else brand.violetSoft
-    Box(modifier) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            drawPath(
-                Path().apply {
-                    moveTo(0f, h * 0.45f)
-                    cubicTo(w * 0.25f, h * 0.15f, w * 0.45f, h * 0.55f, w * 0.7f, h * 0.3f)
-                    cubicTo(w * 0.85f, h * 0.15f, w * 0.95f, h * 0.25f, w, h * 0.35f)
-                    lineTo(w, h); lineTo(0f, h); close()
-                },
-                back,
-            )
-            drawPath(
-                Path().apply {
-                    moveTo(0f, h * 0.8f)
-                    cubicTo(w * 0.3f, h * 0.55f, w * 0.55f, h * 0.5f, w * 0.75f, h * 0.62f)
-                    cubicTo(w * 0.9f, h * 0.7f, w * 0.95f, h * 0.75f, w, h * 0.78f)
-                    lineTo(w, h); lineTo(0f, h); close()
-                },
-                front,
-            )
-        }
-        Icon(
-            painterResource(R.drawable.ic_bike),
-            contentDescription = null,
-            tint = brand.text,
-            // On the ridge of the front hill.
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 72.dp, bottom = 66.dp).size(56.dp),
+    val dark = brand.isDark
+    val mountainTop = if (dark) Color(0xFF2E2560) else Color(0xFFCFC4F7)
+    val mountainBottom = if (dark) Color(0xFF17132E) else Color(0xFFB4A3F1)
+    val farRange = if (dark) Color(0xFF3A2F74).copy(alpha = 0.7f) else Color(0xFFDDD4FA)
+    val slope = if (dark) Color(0xFF0B0A12) else Color(0xFF8A72E4)
+    val rider = if (dark) Color(0xFF0B0A12) else brand.text
+    val core = if (dark) Color(0xFFD9CCFF) else Color.White
+    val violet = brand.violet
+    val cyclist = painterResource(R.drawable.home_cyclist)
+
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        fun Path.closedAtBottom() = apply { lineTo(w, h); lineTo(0f, h); close() }
+
+        // Sharp ridges: straight segments between irregular peaks, a paler range behind for depth.
+        fun ridge(vararg xy: Float) = Path().apply {
+            moveTo(w * xy[0], h * xy[1])
+            for (i in 2 until xy.size step 2) lineTo(w * xy[i], h * xy[i + 1])
+        }.closedAtBottom()
+        drawPath(ridge(0f, 0.46f, 0.1f, 0.4f, 0.17f, 0.45f, 0.26f, 0.5f, 0.38f, 0.62f, 0.5f, 0.84f, 0.62f, 0.62f, 0.72f, 0.42f, 0.8f, 0.36f, 0.86f, 0.4f, 1f, 0.44f), farRange)
+        // The light source, low in the middle, between the mountains.
+        val light = Offset(w * 0.5f, h * 0.68f)
+        val reach = w * 0.62f
+        drawCircle(
+            Brush.radialGradient(
+                0f to core.copy(alpha = 0.95f),
+                0.12f to violet.copy(alpha = 0.85f),
+                0.45f to violet.copy(alpha = 0.3f),
+                1f to Color.Transparent,
+                center = light,
+                radius = reach,
+            ),
+            radius = reach,
+            center = light,
         )
+
+        val mountains = Brush.verticalGradient(listOf(mountainTop, mountainBottom), startY = h * 0.25f, endY = h)
+        drawPath(ridge(0f, 0.36f, 0.06f, 0.33f, 0.1f, 0.38f, 0.15f, 0.42f, 0.22f, 0.56f, 0.3f, 0.7f, 0.4f, 0.86f), mountains)
+        drawPath(ridge(0.58f, 0.86f, 0.68f, 0.62f, 0.75f, 0.45f, 0.8f, 0.36f, 0.85f, 0.26f, 0.9f, 0.3f, 0.94f, 0.27f, 1f, 0.33f), mountains)
+
+        // The front slope, a rounded climb that flattens to the right; the cyclist rides it in the middle.
+        val start = Offset(0f, h * 0.96f)
+        val control = Offset(w * 0.55f, h * 0.6f)
+        val end = Offset(w, h * 0.64f)
+        drawPath(Path().apply { moveTo(start.x, start.y); quadraticTo(control.x, control.y, end.x, end.y) }.closedAtBottom(), slope)
+        val t = 0.48f
+        val contact = start * ((1 - t) * (1 - t)) + control * (2 * (1 - t) * t) + end * (t * t)
+        val tangent = (control - start) * (1 - t) + (end - control) * t
+        val angle = Math.toDegrees(kotlin.math.atan2(tangent.y, tangent.x).toDouble()).toFloat()
+        val bike = Size(104.dp.toPx(), 89.dp.toPx())
+        rotateDrawing(angle, pivot = contact) {
+            translate(contact.x - bike.width / 2, contact.y - bike.height + 0.5.dp.toPx()) {
+                with(cyclist) { draw(bike, colorFilter = ColorFilter.tint(rider)) }
+            }
+        }
     }
 }
 
 // --- Ride in progress ------------------------------------------------------------------------
 
 @Composable
-private fun RideContent(status: TrackingStatus, onStop: () -> Unit, onShare: (String) -> Unit, modifier: Modifier) {
+private fun RideContent(
+    status: TrackingStatus,
+    onEditSettings: () -> Unit,
+    onStop: () -> Unit,
+    onShare: (String) -> Unit,
+    modifier: Modifier,
+) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(1_000)
@@ -257,6 +309,10 @@ private fun RideContent(status: TrackingStatus, onStop: () -> Unit, onShare: (St
         PulseRing(Modifier.size(240.dp))
         Spacer(Modifier.height(28.dp))
         StatusPill(status, now)
+        if (status.problem == TrackingProblem.TokenRejected && !stopping) {
+            Spacer(Modifier.height(12.dp))
+            OpenSettingsButton(onEditSettings)
+        }
         Spacer(Modifier.weight(1f))
 
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
@@ -350,7 +406,7 @@ private fun StatusPill(status: TrackingStatus, now: Long) {
     val pending = status.pendingTrackPointPackets
     val (icon, tone) = when {
         status.phase == Phase.STOPPING -> R.drawable.ic_hourglass to Tone.Neutral
-        problem == TrackingProblem.LocationPermissionMissing -> R.drawable.ic_alert to Tone.Error
+        problem == TrackingProblem.LocationPermissionMissing || problem == TrackingProblem.TokenRejected -> R.drawable.ic_alert to Tone.Error
         pending > 0 -> R.drawable.ic_alert to Tone.Warning
         status.lastSentAt != null -> R.drawable.ic_check to Tone.Ok
         else -> R.drawable.ic_hourglass to Tone.Neutral
@@ -358,6 +414,7 @@ private fun StatusPill(status: TrackingStatus, now: Long) {
     val title = when {
         status.phase == Phase.STOPPING -> stringResource(R.string.tracking_stopping)
         problem == TrackingProblem.LocationPermissionMissing -> stringResource(R.string.tracking_problem_location_permission)
+        problem == TrackingProblem.TokenRejected -> stringResource(R.string.tracking_token_rejected_title)
         pending > 0 -> stringResource(R.string.tracking_offline_title)
         status.lastSentAt != null -> stringResource(R.string.tracking_sent_title)
         else -> stringResource(R.string.tracking_waiting_title)
@@ -365,6 +422,7 @@ private fun StatusPill(status: TrackingStatus, now: Long) {
     val text = when {
         status.phase == Phase.STOPPING || problem == TrackingProblem.LocationPermissionMissing -> null
         pending > 0 -> pluralStringResource(R.plurals.tracking_track_point_packets_waiting, pending, pending)
+        problem == TrackingProblem.TokenRejected -> stringResource(R.string.tracking_token_rejected_text)
         status.lastSentAt != null -> formatAge(now - status.lastSentAt)
         else -> stringResource(R.string.tracking_waiting_text)
     }
@@ -420,21 +478,38 @@ private fun VerticalDivider(height: Dp = 56.dp) {
 // --- Problems on the home screen ---------------------------------------------------------------
 
 @Composable
-private fun ProblemCard(problem: TrackingProblem) {
+private fun ProblemCard(problem: TrackingProblem, onEditSettings: () -> Unit) {
     val text = when (problem) {
+        TrackingProblem.TokenRejected -> stringResource(R.string.tracking_problem_token_rejected)
         is TrackingProblem.StartFailed -> stringResource(R.string.tracking_problem_start_failed, problem.cause.orEmpty())
         is TrackingProblem.StopFailed -> stringResource(R.string.tracking_problem_stop_failed, problem.cause.orEmpty())
         TrackingProblem.LocationPermissionMissing -> stringResource(R.string.tracking_problem_location_permission)
         // Sending problems belong to a ride in progress; once back home they no longer matter.
         is TrackingProblem.SendFailed -> return
     }
-    Row(
+    Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(brand.redSoft).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = brand.red, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(12.dp))
-        Text(text, color = brand.text, style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = brand.red, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(text, color = brand.text, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (problem == TrackingProblem.TokenRejected) {
+            Spacer(Modifier.height(10.dp))
+            OpenSettingsButton(onEditSettings)
+        }
+    }
+}
+
+/** Leads to the settings to fix a refused token. */
+@Composable
+private fun OpenSettingsButton(onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, shape = RoundedCornerShape(30.dp), border = BorderStroke(1.dp, brand.red)) {
+        Icon(painterResource(R.drawable.ic_settings), contentDescription = null, tint = brand.red, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.tracking_token_rejected_open_settings), color = brand.red, style = MaterialTheme.typography.labelLarge)
     }
 }
 

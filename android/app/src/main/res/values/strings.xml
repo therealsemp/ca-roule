@@ -3,8 +3,10 @@
     <string name="app_name">Ça roule</string>
 
     <!-- Home (no ride in progress) -->
-    <string name="tracking_home_brand">ça roule</string>
-    <string name="tracking_home_tagline">Je roule. On garde le lien.</string>
+    <!-- Home title: "Ça roule," then the first name on the next line, or the question alone if the name is unknown -->
+    <string name="tracking_home_greeting">Ça roule,</string>
+    <string name="tracking_home_name">%s\u00A0?</string>
+    <string name="tracking_home_question">Ça roule\u00A0?</string>
     <string name="tracking_start">Démarrer ma sortie</string>
     <string name="tracking_starting">Démarrage…</string>
     <string name="tracking_settings_button">Réglages</string>
@@ -32,6 +34,10 @@
     <!-- Problems (TrackingProblem); %s is the technical cause -->
     <string name="tracking_problem_start_failed">Impossible de démarrer la sortie : %s</string>
     <string name="tracking_problem_stop_failed">Sortie arrêtée, mais le serveur n\'a pas pu être joint : %s</string>
+    <string name="tracking_problem_token_rejected">Le serveur a refusé ton jeton. Mets-le à jour dans les réglages.</string>
+    <string name="tracking_token_rejected_title">Jeton refusé</string>
+    <string name="tracking_token_rejected_text">Rien n\'est envoyé tant qu\'il n\'est pas mis à jour</string>
+    <string name="tracking_token_rejected_open_settings">Ouvrir les réglages</string>
     <string name="tracking_problem_location_permission">La localisation est nécessaire pour suivre la sortie.</string>
 
     <!-- Figures (French formats, as on the tracking page). %s is a number already formatted with a decimal comma. -->
@@ -51,10 +57,11 @@
     <string name="settings_server_url">Adresse du serveur</string>
     <string name="settings_token">Jeton personnel</string>
     <string name="settings_test">Tester</string>
-    <string name="settings_testing">Test…</string>
     <string name="settings_save">Enregistrer</string>
+    <string name="settings_checking">Vérification en cours…</string>
     <string name="settings_connected_as">Connecté en tant que %s</string>
     <string name="settings_connection_failed">Échec de la connexion : %s</string>
+    <string name="settings_token_rejected">Jeton refusé par le serveur</string>
     <string name="settings_invalid_url">Adresse du serveur invalide</string>
 
     <!-- Notification -->
@@ -62,10 +69,14 @@
     <string name="notification_title">Sortie en cours</string>
     <string name="notification_starting">Démarrage…</string>
     <string name="notification_stop">Arrêter</string>
-    <plurals name="notification_points">
-        <item quantity="one">%d point</item>
-        <item quantity="other">%d points</item>
-    </plurals>
+    <string name="notification_token_rejected">jeton refusé</string>
+    <!-- %s: start time of the ride, e.g. "14 h 05" -->
+    <string name="notification_started_at">Départ à %s</string>
+    <!-- %s: age of the last successful send, e.g. "12 s" -->
+    <string name="notification_sent">position envoyée il y a %s</string>
+    <string name="notification_not_sent_yet">en attente du premier envoi</string>
+    <string name="notification_age_s">%d s</string>
+    <string name="notification_age_min">%d min</string>
     <plurals name="notification_track_point_packets_waiting">
         <item quantity="one">%d paquet en attente de réseau</item>
         <item quantity="other">%d paquets en attente de réseau</item>

@@ -10,6 +10,8 @@ import app.caroule.domain.model.ActiveRide
 import app.caroule.domain.model.TrackingProblem
 import app.caroule.domain.model.TrackingStatus
 import app.caroule.domain.model.TrackingStatus.Phase
+import java.time.LocalDateTime
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,7 +58,7 @@ class TrackingServiceTest {
 
     @Test
     fun `a system restart resumes the ride in progress, in the foreground`() {
-        PrefsRideStore(app).save(ActiveRide("r1", "https://x/s/r1"))
+        PrefsRideStore(app).save(ActiveRide("r1", "https://x/s/r1", 42))
 
         val service = startService(action = null)
 
@@ -65,6 +67,25 @@ class TrackingServiceTest {
         val notification = shadowOf(service.get()).lastForegroundNotification
         assertEquals(app.getString(R.string.notification_title), shadowOf(notification).contentTitle)
         service.destroy()
+    }
+
+    @Test
+    fun `the notification shows the start time and how long ago the position was sent`() {
+        val start = LocalDateTime.of(2026, 12, 1, 14, 5).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val now = start + 3_600_000
+
+        assertEquals(
+            "Départ à 14 h 05 · position envoyée il y a 12 s",
+            notificationText(app, TrackingStatus(Phase.TRACKING, startedAt = start, lastSentAt = now - 12_000), now),
+        )
+        assertEquals(
+            "Départ à 14 h 05 · position envoyée il y a 3 min · 2 paquets en attente de réseau",
+            notificationText(app, TrackingStatus(Phase.TRACKING, startedAt = start, lastSentAt = now - 200_000, pendingTrackPointPackets = 2), now),
+        )
+        assertEquals(
+            "Départ à 14 h 05 · en attente du premier envoi · jeton refusé",
+            notificationText(app, TrackingStatus(Phase.TRACKING, startedAt = start, problem = TrackingProblem.TokenRejected), now),
+        )
     }
 
     @Test

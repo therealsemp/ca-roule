@@ -45,14 +45,15 @@ class TrackingScreenTest {
     fun setUp() {
         compose.setContent {
             CaRouleTheme {
-                TrackingScreen(status = status, onPermissionDenied = {}, onEditSettings = { settingsOpened = true })
+                TrackingScreen(status = status, firstName = "Julien", onPermissionDenied = {}, onEditSettings = { settingsOpened = true })
             }
         }
     }
 
     @Test
-    fun `home shows the brand, the start button and the settings`() {
-        compose.onNodeWithText(text(R.string.tracking_home_tagline)).assertIsDisplayed()
+    fun `home asks the cyclist by name and shows the start button and the settings`() {
+        compose.onNodeWithText(text(R.string.tracking_home_greeting)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tracking_home_name, "Julien")).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.tracking_start)).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.tracking_settings_button)).performClick()
         assertTrue(settingsOpened)
@@ -108,6 +109,23 @@ class TrackingScreenTest {
         @Suppress("DEPRECATION")
         val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
         assertEquals(text(R.string.tracking_share_message, "https://x/s/r1"), send.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    @Test
+    fun `a refused token at start leads to the settings`() {
+        status.value = TrackingStatus(problem = TrackingProblem.TokenRejected)
+        compose.onNodeWithText(text(R.string.tracking_problem_token_rejected)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tracking_token_rejected_open_settings)).performClick()
+        assertTrue(settingsOpened)
+    }
+
+    @Test
+    fun `a refused token during a ride is not shown as a network problem`() {
+        status.value = TrackingStatus(Phase.TRACKING, pendingTrackPointPackets = 2, problem = TrackingProblem.TokenRejected)
+        compose.onNodeWithText(text(R.string.tracking_token_rejected_title)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tracking_offline_title)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.tracking_token_rejected_open_settings)).performClick()
+        assertTrue(settingsOpened)
     }
 
     @Test

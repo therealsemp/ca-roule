@@ -6,6 +6,7 @@ import app.caroule.domain.model.ServerSettings
 import app.caroule.domain.model.User
 import app.caroule.domain.port.RideServer
 import app.caroule.domain.port.SendResult
+import app.caroule.domain.port.TokenRejectedException
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -41,7 +42,7 @@ class HttpRideServer(
     override suspend fun me(): User = call("GET", "/api/users/me") { decode(it) }
 
     override suspend fun createRide(): ActiveRide =
-        call("POST", "/api/rides", emptyBody) { decode<CreatedRide>(it) }.let { ActiveRide(it.id, it.shareUrl) }
+        call("POST", "/api/rides", emptyBody) { decode<CreatedRide>(it) }.let { ActiveRide(it.id, it.shareUrl, it.startedAt) }
 
     override suspend fun sendTrackPointPacket(rideId: String, packet: TrackPointPacket): SendResult =
         try {
@@ -67,6 +68,7 @@ class HttpRideServer(
                 .method(method, body)
                 .build()
             http.newCall(request).execute().use { response ->
+                if (response.code == 401) throw TokenRejectedException("HTTP 401: " + response.body.string().take(200))
                 if (!response.isSuccessful) throw HttpException(response.code, response.body.string().take(200))
                 read(response)
             }

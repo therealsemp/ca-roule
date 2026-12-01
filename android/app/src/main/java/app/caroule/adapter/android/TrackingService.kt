@@ -12,6 +12,9 @@ import android.location.Location
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -20,6 +23,7 @@ import app.caroule.R
 import app.caroule.domain.TrackingEngine
 import app.caroule.domain.model.TrackPoint
 import app.caroule.domain.model.TrackingProblem
+import app.caroule.domain.model.TrackingStatus
 import app.caroule.domain.model.TrackingStatus.Phase
 import app.caroule.ui.MainActivity
 import com.google.android.gms.location.LocationCallback
@@ -99,6 +103,13 @@ class TrackingService : Service() {
         }
 
         tickJob = scope.launch {
+            launch {
+                // Keeps the age of the last send in the notification current between two sends.
+                while (isActive) {
+                    delay(NOTIFICATION_REFRESH_MS)
+                    updateNotification()
+                }
+            }
             while (isActive) {
                 delay(TRACK_POINT_PACKET_INTERVAL_MS)
                 engine.tick()
@@ -130,14 +141,7 @@ class TrackingService : Service() {
     }
 
     private fun updateNotification() {
-        val status = engine.status.value
-        val text = buildString {
-            append(resources.getQuantityString(R.plurals.notification_points, status.pointsSinceStart, status.pointsSinceStart))
-            if (status.pendingTrackPointPackets > 0) {
-                append(" · ")
-                append(resources.getQuantityString(R.plurals.notification_track_point_packets_waiting, status.pendingTrackPointPackets, status.pendingTrackPointPackets))
-            }
-        }
+        val text = notificationText(this, engine.status.value, System.currentTimeMillis())
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
     }
 
@@ -161,7 +165,13 @@ class TrackingService : Service() {
     }
 
     private fun createChannel() {
-        val channel = NotificationChannel(CHANNEL_ID, getString(R.string.notification_channel), NotificationManager.IMPORTANCE_LOW)
+        // Default importance so the icon shows in the status bar (Android hides the icons of low-importance,
+        // "silent" notifications), but no sound, no vibration, no pop-up (that needs high importance), and no dot
+        // on the launcher icon.
+        val channel = NotificationChannel(CHANNEL_ID, getString(R.string.notification_channel), NotificationManager.IMPORTANCE_DEFAULT)
+        channel.setSound(null, null)
+        channel.enableVibration(false)
+        channel.setShowBadge(false)
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
@@ -169,12 +179,14 @@ class TrackingService : Service() {
         private const val TAG = "TrackingService"
         internal const val ACTION_START = "app.caroule.START"
         internal const val ACTION_STOP = "app.caroule.STOP"
-        private const val CHANNEL_ID = "tracking"
+        // A channel's importance cannot be raised once created: a new id applies the settings above.
+        private const val CHANNEL_ID = "ride_tracking"
         private const val NOTIFICATION_ID = 1
 
         const val LOCATION_INTERVAL_MS = 2_000L
         const val LOCATION_MIN_INTERVAL_MS = 2_000L
         const val TRACK_POINT_PACKET_INTERVAL_MS = 30_000L
+        private const val NOTIFICATION_REFRESH_MS = 10_000L
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, TrackingService::class.java).setAction(ACTION_START))
@@ -192,3 +204,32 @@ private fun Location.toPoint() = TrackPoint(
     lon = longitude,
     acc = if (hasAccuracy()) accuracy.toDouble() else null,
 )
+
+/**
+ * Text of the ride notification: start time and age of the last successful send, which tells that all is well
+ * and up to date; then the problem, if any.
+ */
+internal fun notificationText(context: Context, status: TrackingStatus, now: Long): String = buildString {
+    status.startedAt?.let {
+        val time = Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("H 'h' mm"))
+        append(context.getString(R.string.notification_started_at, time))
+        append(" · ")
+    }
+    val sentAt = status.lastSentAt
+    if (sentAt == null) {
+        append(context.getString(R.string.notification_not_sent_yet))
+    } else {
+        val seconds = ((now - sentAt) / 1000).coerceAtLeast(0)
+        val age = if (seconds < 60) context.getString(R.string.notification_age_s, seconds)
+        else context.getString(R.string.notification_age_min, seconds / 60)
+        append(context.getString(R.string.notification_sent, age))
+    }
+    if (status.problem == TrackingProblem.TokenRejected) {
+        append(" · ")
+        append(context.getString(R.string.notification_token_rejected))
+    } else if (status.pendingTrackPointPackets > 0) {
+        val pending = status.pendingTrackPointPackets
+        append(" · ")
+        append(context.resources.getQuantityString(R.plurals.notification_track_point_packets_waiting, pending, pending))
+    }
+}

@@ -6,5 +6,9 @@ import app.caroule.domain.model.ServerSettings
 interface SettingsStore {
     /** Null until the app is configured. */
     fun load(): ServerSettings?
-    fun save(settings: ServerSettings)
+
+    /** First name of the token's owner, checked with the server when the settings were saved. */
+    fun loadFirstName(): String?
+
+    fun save(settings: ServerSettings, firstName: String)
 }

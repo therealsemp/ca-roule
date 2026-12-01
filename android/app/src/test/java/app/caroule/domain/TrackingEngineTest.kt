@@ -12,6 +12,7 @@ import app.caroule.domain.port.TrackPointPacketQueue
 import app.caroule.domain.port.RideServer
 import app.caroule.domain.port.RideStore
 import app.caroule.domain.port.SendResult
+import app.caroule.domain.port.TokenRejectedException
 import java.io.IOException
 import org.junit.Assert.assertFalse
 import kotlinx.coroutines.test.runTest
@@ -30,7 +31,7 @@ class TrackingEngineTest {
     @Test
     fun `start creates a ride`() = runTest {
         val ride = engine.start()
-        assertEquals(ActiveRide("r1", "https://x/s/r1"), ride)
+        assertEquals(ActiveRide("r1", "https://x/s/r1", 42), ride)
         assertEquals(ride, engine.ride)
     }
 
@@ -46,7 +47,7 @@ class TrackingEngineTest {
     fun `status while tracking`() = runTest {
         assertEquals(TrackingStatus(), engine.status.value)
         engine.start()
-        assertEquals(TrackingStatus(Phase.TRACKING, shareUrl = "https://x/s/r1"), engine.status.value)
+        assertEquals(TrackingStatus(Phase.TRACKING, shareUrl = "https://x/s/r1", startedAt = 42), engine.status.value)
 
         engine.addPoint(point(1))
         engine.addPoint(point(2))
@@ -56,6 +57,7 @@ class TrackingEngineTest {
             TrackingStatus(
                 Phase.TRACKING,
                 "https://x/s/r1",
+                startedAt = 42,
                 pointsSinceStart = 2,
                 lastPointAt = 2,
                 stats = RideStats().add(point(1)).add(point(2)),
@@ -152,6 +154,32 @@ class TrackingEngineTest {
     }
 
     @Test
+    fun `start with a refused token starts nothing and says so`() = runTest {
+        api.tokenValid = false
+        assertNull(engine.start())
+        assertEquals(TrackingStatus(problem = TrackingProblem.TokenRejected), engine.status.value)
+    }
+
+    @Test
+    fun `with a refused token, packets wait for new settings instead of being resent at each tick`() = runTest {
+        engine.start()
+        api.tokenValid = false
+        engine.addPoint(point(1))
+        assertTrue(engine.tick() is FlushResult.Failed)
+        engine.addPoint(point(2))
+        engine.tick()
+        assertEquals(1, api.sendAttempts)
+        assertEquals(TrackingProblem.TokenRejected, engine.status.value.problem)
+        assertEquals(2, engine.status.value.pendingTrackPointPackets)
+
+        api.tokenValid = true
+        engine.settingsChanged()
+        assertNull(engine.status.value.problem)
+        assertEquals(FlushResult.Done, engine.tick())
+        assertEquals(listOf(1L, 2L), api.sent.map { it.t })
+    }
+
+    @Test
     fun `a rejected packet is dropped so it does not block the queue`() = runTest {
         engine.start()
         api.reject = true
@@ -195,7 +223,7 @@ class TrackingEngineTest {
         engine.tick()
 
         val restarted = TrackingEngine(api, MemoryTrackPointPacketQueue(), store)
-        assertEquals(ActiveRide("r1", "https://x/s/r1"), restarted.resume())
+        assertEquals(ActiveRide("r1", "https://x/s/r1", 42), restarted.resume())
         assertEquals(Phase.TRACKING, restarted.status.value.phase)
         restarted.addPoint(point(2))
         restarted.tick()
@@ -206,7 +234,9 @@ class TrackingEngineTest {
 
 private class FakeRideServer : RideServer {
     var online = true
+    var tokenValid = true
     var reject = false
+    var sendAttempts = 0
     val sent = mutableListOf<TrackPointPacket>()
     val sentTo = mutableSetOf<String>()
     val stopped = mutableListOf<String>()
@@ -215,6 +245,7 @@ private class FakeRideServer : RideServer {
 
     private fun checkOnline() {
         if (!online) throw IOException("offline")
+        if (!tokenValid) throw TokenRejectedException("HTTP 401: unauthorized")
     }
 
     override suspend fun me() = User(1, "test@example.com", "Test").also { checkOnline() }
@@ -224,10 +255,11 @@ private class FakeRideServer : RideServer {
     override suspend fun createRide(): ActiveRide {
         checkOnline()
         created++
-        return ActiveRide("r1", "https://x/s/r1")
+        return ActiveRide("r1", "https://x/s/r1", 42)
     }
 
     override suspend fun sendTrackPointPacket(rideId: String, packet: TrackPointPacket): SendResult {
+        sendAttempts++
         checkOnline()
         if (reject) return SendResult.REJECTED
         sent += packet
