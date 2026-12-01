@@ -1,26 +1,35 @@
--- Users: one row per cyclist, created with tools/admin.ts.
-CREATE TABLE users (
+-- Timestamps are milliseconds since the Unix epoch.
+
+-- Cyclists, created with scripts/admin.ts. The e-mail identifies the user (future Google sign-in);
+-- the first name is what followers see.
+CREATE TABLE user (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT NOT NULL UNIQUE,
-  token_hash TEXT NOT NULL UNIQUE,
+  email TEXT NOT NULL UNIQUE,
+  first_name TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
 
--- Sessions: one row per ride. ended_at NULL = in progress.
--- Timestamps are milliseconds since the Unix epoch.
-CREATE TABLE sessions (
+-- API tokens used by the app, stored as SHA-256 hashes. A user may have several.
+CREATE TABLE token (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES user(id),
+  created_at INTEGER NOT NULL
+);
+
+-- Rides: the id is random and unguessable, it is also the public share link.
+-- ended_at NULL = in progress.
+CREATE TABLE ride (
   id TEXT PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users(id),
-  share_token TEXT NOT NULL UNIQUE,
+  user_id INTEGER NOT NULL REFERENCES user(id),
   started_at INTEGER NOT NULL,
   ended_at INTEGER
 );
 
--- Batches: one row per upload from the app, points stored as raw JSON.
-CREATE TABLE batches (
-  session_id TEXT NOT NULL REFERENCES sessions(id),
-  seq INTEGER NOT NULL,
+-- One row per upload from the app, identified within its ride by the time of its earliest point.
+CREATE TABLE batch (
+  ride_id TEXT NOT NULL REFERENCES ride(id),
+  t INTEGER NOT NULL,
   received_at INTEGER NOT NULL,
   points TEXT NOT NULL,
-  PRIMARY KEY (session_id, seq)
+  PRIMARY KEY (ride_id, t)
 );

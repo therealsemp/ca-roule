@@ -2,9 +2,9 @@
 
 **Role:** Cyclist
 
-As a cyclist, I want to stop the session from the app or from the notification.
+As a cyclist, I want to stop the ride from the app or from the notification.
 
 ## Acceptance criteria
 
-- The last points are sent before the session is closed.
+- The last points are sent before the ride is closed.
 - The tracking page shows "Ride finished" with the final stats.

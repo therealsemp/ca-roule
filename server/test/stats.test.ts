@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error plain JS module served to the browser, no type declarations
 import { computeStats, filterPoints, haversine } from "../public/stats.js";
 
-type Point = [number, number, number, number | null];
+type TrackPoint = { t: number; lat: number; lon: number; acc: number | null };
 const MIN = 60_000;
 
 // Roughly 1.11 km per 0.01° of latitude.
-const p = (minutes: number, lat: number, acc: number | null = 5): Point => [minutes * MIN, lat, 5, acc];
+const p = (minutes: number, lat: number, acc: number | null = 5): TrackPoint => ({ t: minutes * MIN, lat, lon: 5, acc });
 
 describe("haversine", () => {
   it("measures one degree of latitude as about 111 km", () => {
-    expect(haversine([0, 45, 5, null], [0, 46, 5, null]) / 1000).toBeCloseTo(111.2, 0);
+    expect(haversine(p(0, 45), p(0, 46)) / 1000).toBeCloseTo(111.2, 0);
   });
 });
 
@@ -35,7 +35,7 @@ describe("filterPoints", () => {
 
 describe("computeStats", () => {
   it("returns empty stats for no points", () => {
-    expect(computeStats([])).toEqual({ points: [], distanceM: 0, avgSpeedKmh: null, firstTs: null, lastTs: null });
+    expect(computeStats([])).toEqual({ points: [], distanceM: 0, avgSpeedKmh: null, firstT: null, lastT: null });
   });
 
   it("computes distance, average speed and time bounds", () => {
@@ -43,8 +43,8 @@ describe("computeStats", () => {
     const stats = computeStats([p(0, 45), p(15, 45.045), p(30, 45.09)]);
     expect(stats.distanceM / 1000).toBeCloseTo(10.0, 0);
     expect(stats.avgSpeedKmh).toBeCloseTo(20.0, 0);
-    expect(stats.firstTs).toBe(0);
-    expect(stats.lastTs).toBe(30 * MIN);
+    expect(stats.firstT).toBe(0);
+    expect(stats.lastT).toBe(30 * MIN);
   });
 
   it("has no average speed with a single point", () => {

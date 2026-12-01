@@ -1,0 +1,157 @@
+import { describe, expect, it } from "vitest";
+import {
+  CONNECTION_ERROR,
+  STALE_AFTER_MS,
+  describeRide,
+  describeStats,
+  formatAge,
+  formatDuration,
+  formatTime,
+  ofName,
+  ridePhase,
+  // @ts-expect-error plain JS module served to the browser, no type declarations
+} from "../public/ride-view.js";
+
+const TZ = "Europe/Paris";
+const MIN = 60_000;
+/** 2026-06-01 09:00 in Paris (UTC+2 in summer). */
+const T9H = Date.UTC(2026, 5, 1, 7, 0);
+
+const ride = (overrides = {}) => ({ cyclist: "Julien", startedAt: T9H, endedAt: null, ...overrides });
+const stats = (firstT: number | null, lastT: number | null) => ({
+  distanceM: 0,
+  avgSpeedKmh: null,
+  firstT,
+  lastT,
+});
+
+describe("formatting", () => {
+  it("formats a time of day in French", () => {
+    expect(formatTime(T9H, TZ)).toBe("09 h 00");
+    expect(formatTime(T9H + 162 * MIN, TZ)).toBe("11 h 42");
+  });
+
+  it("formats durations", () => {
+    expect(formatDuration(0)).toBe("0 min");
+    expect(formatDuration(59 * MIN + 59_000)).toBe("59 min");
+    expect(formatDuration(60 * MIN)).toBe("1 h 00");
+    expect(formatDuration(125 * MIN)).toBe("2 h 05");
+  });
+
+  it("formats the age of the last position", () => {
+    expect(formatAge(-5000)).toBe("il y a 0 s");
+    expect(formatAge(8000)).toBe("il y a 8 s");
+    expect(formatAge(59_999)).toBe("il y a 59 s");
+    expect(formatAge(12 * MIN)).toBe("il y a 12 min");
+    expect(formatAge(65 * MIN)).toBe("il y a 1 h 05");
+  });
+
+  it("elides 'de' before a vowel or a mute h", () => {
+    expect(ofName("Julien")).toBe("de Julien");
+    expect(ofName("Alex")).toBe("d'Alex");
+    expect(ofName("Émilie")).toBe("d'Émilie");
+    expect(ofName("Hugo")).toBe("d'Hugo");
+  });
+});
+
+describe("describeStats", () => {
+  it("shows dashes before the first point", () => {
+    expect(describeStats({ distanceM: 0, avgSpeedKmh: null, firstT: null, lastT: null })).toEqual({
+      distance: "0,0 km",
+      duration: "–",
+      speed: "–",
+    });
+  });
+
+  it("formats distance, duration and speed in French", () => {
+    expect(describeStats({ distanceM: 26_800, avgSpeedKmh: 28.43, firstT: 0, lastT: 72 * MIN })).toEqual({
+      distance: "26,8 km",
+      duration: "1 h 12",
+      speed: "28,4 km/h",
+    });
+  });
+});
+
+describe("ridePhase", () => {
+  it("is waiting before the first point", () => {
+    expect(ridePhase(ride(), stats(null, null), T9H)).toBe("waiting");
+  });
+
+  it("is live while points keep coming", () => {
+    expect(ridePhase(ride(), stats(T9H, T9H + 10 * MIN), T9H + 10 * MIN + STALE_AFTER_MS)).toBe("live");
+  });
+
+  it("is stale after 5 minutes without a point", () => {
+    expect(ridePhase(ride(), stats(T9H, T9H + 10 * MIN), T9H + 10 * MIN + STALE_AFTER_MS + 1)).toBe("stale");
+  });
+
+  it("is ended once stopped, even without news", () => {
+    expect(ridePhase(ride({ endedAt: T9H + 60 * MIN }), stats(T9H, T9H), T9H + 600 * MIN)).toBe("ended");
+  });
+});
+
+describe("describeRide", () => {
+  const opts = (now: number, more = {}) => ({ now, timeZone: TZ, ...more });
+
+  it("live ride", () => {
+    const view = describeRide(ride(), stats(T9H, T9H + 30 * MIN), opts(T9H + 30 * MIN + 8000));
+    expect(view).toMatchObject({
+      phase: "live",
+      avatar: "J",
+      title: "Julien est en sortie",
+      badge: { kind: "live", text: "En direct" },
+      subtitle: "Dernière position : il y a 8 s",
+      status: { kind: "ok", icon: "shield", title: "Le suivi fonctionne normalement." },
+      mapLabel: { name: "Julien", text: "il y a 8 s" },
+    });
+  });
+
+  it("waiting for the first point", () => {
+    const view = describeRide(ride(), stats(null, null), opts(T9H + MIN));
+    expect(view).toMatchObject({
+      phase: "waiting",
+      badge: { kind: "neutral", text: "En attente" },
+      subtitle: "Sortie démarrée à 09 h 00",
+      status: { kind: "neutral", icon: "hourglass" },
+      mapLabel: null,
+    });
+  });
+
+  it("no news for a while", () => {
+    const view = describeRide(ride(), stats(T9H, T9H + 28 * MIN), opts(T9H + 38 * MIN));
+    expect(view).toMatchObject({
+      phase: "stale",
+      badge: { kind: "stale", text: "Pas de nouvelles" },
+      subtitle: "Dernière position : il y a 10 min",
+      status: { kind: "warn", icon: "alert", title: "Pas de nouvelles depuis 09 h 28." },
+    });
+  });
+
+  it("ended ride, with the start time of the first point", () => {
+    const view = describeRide(
+      ride({ cyclist: "Alex", endedAt: T9H + 162 * MIN }),
+      stats(T9H + 2 * MIN, T9H + 160 * MIN),
+      opts(T9H + 200 * MIN),
+    );
+    expect(view).toMatchObject({
+      phase: "ended",
+      avatar: "A",
+      title: "Sortie d'Alex terminée",
+      badge: { kind: "ended", text: "Terminée" },
+      subtitle: "Sortie démarrée à 09 h 02, terminée à 11 h 42",
+      status: { kind: "ended", icon: "check", title: "Sortie terminée à 11 h 42.", text: "Alex a arrêté le suivi." },
+      mapLabel: { name: "Alex", text: "arrivée à 11 h 42" },
+    });
+  });
+
+  it("shows a connection problem while the ride is in progress", () => {
+    const view = describeRide(ride(), stats(T9H, T9H), opts(T9H + 1000, { connectionError: true }));
+    expect(view.status).toEqual(CONNECTION_ERROR);
+    expect(view.badge.kind).toBe("live");
+  });
+
+  it("ignores connection problems once the ride has ended", () => {
+    const view = describeRide(ride({ endedAt: T9H }), stats(T9H, T9H), opts(T9H, { connectionError: true }));
+    expect(view.status.kind).toBe("ended");
+  });
+});
