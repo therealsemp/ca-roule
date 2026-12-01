@@ -64,6 +64,8 @@ decided.
   ("Départ à 14 h 05 · position envoyée il y a 12 s"), kept current every 10 s, then the problem if any (packets
   waiting for the network, refused token).
 - The tracking link is shared with the Android share sheet (SMS, messaging apps…); the server sends no e-mail.
+- Starting a ride takes as few taps as possible, with big targets: the cyclist may wear gloves. The contacts to
+  notify by SMS at start (US20) are never preselected.
 - The token is stored encrypted on the phone.
 - Settings are saved only after a successful connection check with the server; the cyclist's first name
   returned by the server is kept for the home screen.

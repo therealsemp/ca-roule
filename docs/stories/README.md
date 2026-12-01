@@ -9,6 +9,7 @@ Each story gives its status under its role. Three roles: the cyclist (one of the
 - [US3 — Stop a ride](03-stop-a-ride.md) — done
 - [US4 — Configure the app](04-configure-the-app.md) — done
 - [US5 — Share the link on the fly](05-share-the-link-on-the-fly.md) — done
+- [US20 — Notify my contacts by SMS at start](20-notify-my-contacts-by-sms.md) — not started
 - [US10 — Forgotten or interrupted ride](10-forgotten-or-interrupted-ride.md) — not started
 - [US17 — First position sent at once](17-first-position-sent-at-once.md) — not started
 - [US14 — Sign in with Google](14-sign-in-with-google.md) — not started
@@ -30,3 +31,6 @@ Each story gives its status under its role. Three roles: the cyclist (one of the
 
 - [US15 — Elevation gain](15-elevation-gain.md) — not started
 - [US16 — Ride type](16-ride-type.md) — not started
+- [US21 — SMS at the end of the ride](21-sms-at-the-end-of-the-ride.md) — not started
+
+Ideas not yet turned into stories: [../ideas.md](../ideas.md).
