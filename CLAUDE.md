@@ -7,6 +7,8 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
 - Naming: full, explicit names everywhere in code, SQL and URLs (`TrackPointPacket`, table `track_point_packet`,
   `/track-point-packets`). Only JSON attribute names that repeat per item, in API payloads and stored JSON, are
   minimal to save space (`t`, `lat`, `lon`, `acc`, `p`); one-off JSON fields (`startedAt`) stay readable.
+- Stories are implemented one at a time with the `story` skill (`/story US17`): uncommitted changes reviewed by
+  the developer in difit, committed only when they say so.
 - Build the simplest version first. Questions and doubts go to `docs/open-questions.md` instead of being solved upfront.
 - Docs, code, comments and commit messages are in English.
 - One user story per file in `docs/stories/`; `docs/api.md` is the single reference for the API contract — update it with any API change.
