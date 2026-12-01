@@ -5,10 +5,12 @@ Questions set aside while building the first simple version of the server. To be
 ## Scope and documentation
 
 - [ ] Stories and specifications are up to date (statuses in `docs/stories/README.md`). The description,
-  architecture, technical choices and roadmap still describe e-mail at start (US6 and US7, dropped: the link
+  architecture and technical choices still describe e-mail at start (US6 and US7, dropped: the link
   is shared from the app), the 300 m masking at both ends of the track, Room and Retrofit/Ktor (the app uses
   files and OkHttp), and "points every 2 to 5 s".
-- [ ] Roadmap stages no longer match what was built (profiles and tokens are already done).
+- [ ] Should a ride be pausable, or is stop detection enough?
+- [ ] Forgotten ride (US10): is 2 hours without a packet the right delay before automatic closing?
+- [ ] Retention after the end (US13): are 7 days enough?
 
 ## API
 

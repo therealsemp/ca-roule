@@ -2,6 +2,22 @@
 
 Each story gives its status under its role. Three roles: the cyclist (one of the two users), the follower (who follows the ride, without an account) and the administrator (who creates profiles).
 
+## Next, in order
+
+Everything that touches the infrastructure is tested before the first deployment.
+
+1. [US17 — First position sent at once](17-first-position-sent-at-once.md)
+2. [US20 — Notify my contacts by SMS at start](20-notify-my-contacts-by-sms.md)
+3. [US10 — Forgotten or interrupted ride](10-forgotten-or-interrupted-ride.md) and
+   [US13 — Automatic purge](13-automatic-purge.md) (same Cron Trigger)
+4. [US14 — Sign in with Google](14-sign-in-with-google.md)
+5. First deployment to Cloudflare and [US18 — Install the app from the website](18-install-the-app-from-the-website.md)
+6. [US2 — Be tracked continuously](02-be-tracked-continuously.md): check on a real 5-hour ride
+7. [US19 — Update the app](19-update-the-app.md)
+8. [US21 — SMS at the end of the ride](21-sms-at-the-end-of-the-ride.md)
+9. [US16 — Ride type](16-ride-type.md)
+10. [US15 — Elevation gain](15-elevation-gain.md)
+
 ## Cyclist
 
 - [US1 — Start a ride](01-start-a-ride.md) — done

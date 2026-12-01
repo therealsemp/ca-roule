@@ -35,7 +35,6 @@ ca-roule/
 │   ├── description.md
 │   ├── architecture.md
 │   ├── technical-choices.md
-│   ├── roadmap.md
 │   ├── open-questions.md    ← questions set aside, to decide one by one
 │   ├── stories/             ← one user story per file (index in README.md)
 │   └── api.md               ← packet format, routes, error codes
