@@ -11,6 +11,7 @@ Three roles: the cyclist (one of the two users), the follower (who follows the r
 - [US5 — Share the link on the fly](05-share-the-link-on-the-fly.md)
 - [US6 — Manage my contacts](06-manage-my-contacts.md)
 - [US10 — Forgotten or interrupted ride](10-forgotten-or-interrupted-ride.md)
+- [US17 — First position sent at once](17-first-position-sent-at-once.md)
 - [US14 — Sign in with Google](14-sign-in-with-google.md)
 
 ## Follower
