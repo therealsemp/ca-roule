@@ -1,9 +1,8 @@
 // Rides API used by the Android app, authenticated with the user's API token.
 import { Hono } from "hono";
 import { randomToken } from "../lib/crypto";
-import { parseTrackPointPacket } from "../lib/validation";
 import { requireUser } from "../middleware/auth";
-import type { AppEnv, Ride } from "../models";
+import type { AppEnv, Ride, TrackPoint, TrackPointPacket } from "../models";
 import { insertTrackPointPacket } from "../repositories/track-point-packet";
 import { endRide, findRide, insertRide } from "../repositories/ride";
 
@@ -28,12 +27,10 @@ rideRoutes.post("/:id/track-point-packets", async (c) => {
   if (!ride || ride.userId !== c.get("user").id) return c.json({ error: "ride_not_found" }, 404);
   if (ride.endedAt !== null) return c.json({ error: "ride_ended" }, 409);
 
-  const body = await c.req.json().catch(() => null);
-  const points = parseTrackPointPacket(body);
-  if (typeof points === "string") return c.json({ error: "invalid_track_point_packet", message: points }, 400);
+  const packet = toTrackPointPacket(await c.req.json().catch(() => null));
+  if (typeof packet === "string") return c.json({ error: "invalid_track_point_packet", message: packet }, 400);
 
-  const t = Math.min(...points.map((p) => p.t));
-  await insertTrackPointPacket(c.env.DB, ride.id, { t, points }, Date.now());
+  await insertTrackPointPacket(c.env.DB, ride.id, packet, Date.now());
   return c.body(null, 204);
 });
 
@@ -46,3 +43,48 @@ rideRoutes.post("/:id/stop", async (c) => {
   if (ride.endedAt === null) await endRide(c.env.DB, ride.id, endedAt);
   return c.json({ id: ride.id, endedAt });
 });
+
+// --- JSON received by these routes -> domain model ------------------------------------------
+
+const MAX_POINTS_PER_TRACK_POINT_PACKET = 1000;
+
+/**
+ * Converts the body of `POST /:id/track-point-packets` (`{p: [{t, lat, lon, acc}, …]}`, docs/api.md) into a
+ * packet, identified by the time of its earliest point. Returns an error message if the body is invalid.
+ */
+function toTrackPointPacket(body: unknown): TrackPointPacket | string {
+  if (typeof body !== "object" || body === null) return "body must be a JSON object";
+  const { p } = body as Record<string, unknown>;
+
+  if (!Array.isArray(p) || p.length === 0) return "p must be a non-empty array";
+  if (p.length > MAX_POINTS_PER_TRACK_POINT_PACKET) return `p must contain at most ${MAX_POINTS_PER_TRACK_POINT_PACKET} items`;
+
+  const points: TrackPoint[] = [];
+  for (const [i, item] of p.entries()) {
+    const point = toTrackPoint(item);
+    if (!point) return `p[${i}] must be {t, lat, lon, acc} with valid values`;
+    points.push(point);
+  }
+  return { t: Math.min(...points.map((point) => point.t)), points };
+}
+
+/** Keeps only the known fields, so unexpected data is never stored. */
+function toTrackPoint(item: unknown): TrackPoint | null {
+  if (typeof item !== "object" || item === null) return null;
+  const { t, lat, lon, acc = null } = item as Record<string, unknown>;
+  const valid =
+    Number.isSafeInteger(t) &&
+    (t as number) > 0 &&
+    isFiniteNumber(lat) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    isFiniteNumber(lon) &&
+    lon >= -180 &&
+    lon <= 180 &&
+    (acc === null || (isFiniteNumber(acc) && acc >= 0));
+  return valid ? { t: t as number, lat: lat as number, lon: lon as number, acc: acc as number | null } : null;
+}
+
+function isFiniteNumber(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v);
+}

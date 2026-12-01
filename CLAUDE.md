@@ -17,7 +17,8 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
 - Layout: `src/index.ts` assembles the app; `src/models.ts` holds the domain types (plain interfaces, no classes);
   `src/routes/` one file per URL resource (`users.ts`, `rides.ts`; `tracking.ts` for the public page);
   `src/middleware/`; `src/repositories/` the SQL, one file per table, mapping snake_case rows to camelCase models;
-  `src/lib/` helpers.
+  `src/lib/` generic helpers only (e.g. crypto). Converting a received JSON body into a domain model is done by
+  private functions in the route file that receives it.
 - Naming: SQL tables are singular (`user`, `token`, `ride`, `track_point_packet`); URL resources are plural (`/api/rides`).
 - Vocabulary: a **ride** (never "session"); a ride's random id is also its share link. Points are `TrackPoint`
   objects `{t, lat, lon, acc}`, uploaded in **packets** (`TrackPointPacket`, never "batch"); a packet is identified
