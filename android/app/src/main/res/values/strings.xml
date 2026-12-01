@@ -1,8 +1,54 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ça roule</string>
+
+    <!-- Tracking screen -->
+    <string name="tracking_start">Start ride</string>
+    <string name="tracking_starting">Starting…</string>
+    <string name="tracking_stop">Stop ride</string>
+    <string name="tracking_stopping">Sending the last points…</string>
+    <plurals name="tracking_points_recorded">
+        <item quantity="one">%d point recorded</item>
+        <item quantity="other">%d points recorded</item>
+    </plurals>
+    <plurals name="tracking_batches_waiting">
+        <item quantity="one">%d batch waiting for network</item>
+        <item quantity="other">%d batches waiting for network</item>
+    </plurals>
+    <string name="tracking_last_sent_at">Last sent at %s</string>
+    <string name="tracking_share_link">Share tracking link</string>
+    <!-- Text sent with the link; %s is the tracking page URL -->
+    <string name="tracking_share_message">Follow my bike ride live: %s</string>
+    <string name="tracking_settings_button">Settings</string>
+
+    <!-- Problems shown on the tracking screen (TrackingProblem); %s is the technical cause -->
+    <string name="tracking_problem_start_failed">Cannot start the ride: %s</string>
+    <string name="tracking_problem_send_failed">Not sent yet: %s</string>
+    <string name="tracking_problem_stop_failed">Ride stopped, but the server could not be reached: %s</string>
+    <string name="tracking_problem_location_permission">Location permission is required to track the ride</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_server_url">Server URL</string>
+    <string name="settings_token">Personal token</string>
+    <string name="settings_test">Test connection</string>
+    <string name="settings_testing">Testing…</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_connected_as">Connected as %s</string>
+    <string name="settings_connection_failed">Connection failed: %s</string>
+    <string name="settings_invalid_url">Invalid server URL</string>
+
+    <!-- Notification -->
     <string name="notification_channel">Ride tracking</string>
     <string name="notification_title">Ride in progress</string>
     <string name="notification_starting">Starting…</string>
     <string name="notification_stop">Stop</string>
+    <plurals name="notification_points">
+        <item quantity="one">%d point</item>
+        <item quantity="other">%d points</item>
+    </plurals>
+    <plurals name="notification_batches_waiting">
+        <item quantity="one">%d batch waiting for network</item>
+        <item quantity="other">%d batches waiting for network</item>
+    </plurals>
 </resources>

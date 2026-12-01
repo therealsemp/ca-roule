@@ -132,8 +132,11 @@ class TrackingService : Service() {
     private fun updateNotification() {
         val status = engine.status.value
         val text = buildString {
-            append("${status.pointsSinceStart} points")
-            if (status.pendingBatches > 0) append(" · ${status.pendingBatches} batches waiting for network")
+            append(resources.getQuantityString(R.plurals.notification_points, status.pointsSinceStart, status.pointsSinceStart))
+            if (status.pendingBatches > 0) {
+                append(" · ")
+                append(resources.getQuantityString(R.plurals.notification_batches_waiting, status.pendingBatches, status.pendingBatches))
+            }
         }
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
     }

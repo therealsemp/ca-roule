@@ -24,9 +24,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.caroule.R
 import app.caroule.adapter.android.TrackingService
 import app.caroule.domain.model.TrackingProblem
 import app.caroule.domain.model.TrackingStatus
@@ -60,7 +63,7 @@ fun TrackingScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Ça roule", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
 
         when (status.phase) {
             Phase.IDLE -> Button(
@@ -69,44 +72,47 @@ fun TrackingScreen(
                     else requestPermissions.launch(permissions.toTypedArray())
                 },
                 modifier = Modifier.fillMaxWidth().height(96.dp),
-            ) { Text("Start ride", style = MaterialTheme.typography.headlineSmall) }
+            ) { Text(stringResource(R.string.tracking_start), style = MaterialTheme.typography.headlineSmall) }
 
-            Phase.STARTING -> Text("Starting…")
+            Phase.STARTING -> Text(stringResource(R.string.tracking_starting))
 
             Phase.TRACKING -> Button(
                 onClick = { TrackingService.stop(context) },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 modifier = Modifier.fillMaxWidth().height(96.dp),
-            ) { Text("Stop ride", style = MaterialTheme.typography.headlineSmall) }
+            ) { Text(stringResource(R.string.tracking_stop), style = MaterialTheme.typography.headlineSmall) }
 
-            Phase.STOPPING -> Text("Sending the last points…")
+            Phase.STOPPING -> Text(stringResource(R.string.tracking_stopping))
         }
 
         if (status.phase == Phase.TRACKING) {
-            Text("${status.pointsSinceStart} points recorded")
-            if (status.pendingBatches > 0) Text("${status.pendingBatches} batches waiting for network")
-            status.lastSentAt?.let { Text("Last sent at ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it))}") }
+            Text(pluralStringResource(R.plurals.tracking_points_recorded, status.pointsSinceStart, status.pointsSinceStart))
+            if (status.pendingBatches > 0) {
+                Text(pluralStringResource(R.plurals.tracking_batches_waiting, status.pendingBatches, status.pendingBatches))
+            }
+            status.lastSentAt?.let { Text(stringResource(R.string.tracking_last_sent_at, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)))) }
         }
 
         status.problem?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
 
         status.shareUrl?.takeIf { status.phase != Phase.IDLE }?.let { url ->
             OutlinedButton(onClick = { shareLink(context, url) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Share tracking link")
+                Text(stringResource(R.string.tracking_share_link))
             }
         }
 
         if (status.phase == Phase.IDLE) {
-            TextButton(onClick = onEditSettings) { Text("Settings") }
+            TextButton(onClick = onEditSettings) { Text(stringResource(R.string.tracking_settings_button)) }
         }
     }
 }
 
+@Composable
 private fun TrackingProblem.text(): String = when (this) {
-    is TrackingProblem.StartFailed -> "Cannot start the ride: $cause"
-    is TrackingProblem.SendFailed -> "Not sent yet: $cause"
-    is TrackingProblem.StopFailed -> "Ride stopped, but the server could not be reached: $cause"
-    TrackingProblem.LocationPermissionMissing -> "Location permission is required to track the ride"
+    is TrackingProblem.StartFailed -> stringResource(R.string.tracking_problem_start_failed, cause.orEmpty())
+    is TrackingProblem.SendFailed -> stringResource(R.string.tracking_problem_send_failed, cause.orEmpty())
+    is TrackingProblem.StopFailed -> stringResource(R.string.tracking_problem_stop_failed, cause.orEmpty())
+    TrackingProblem.LocationPermissionMissing -> stringResource(R.string.tracking_problem_location_permission)
 }
 
 private fun hasLocationPermission(context: Context) =
@@ -115,6 +121,6 @@ private fun hasLocationPermission(context: Context) =
 private fun shareLink(context: Context, url: String) {
     val send = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
-        .putExtra(Intent.EXTRA_TEXT, "Follow my bike ride live: $url")
-    context.startActivity(Intent.createChooser(send, "Share tracking link"))
+        .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.tracking_share_message, url))
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.tracking_share_link)))
 }

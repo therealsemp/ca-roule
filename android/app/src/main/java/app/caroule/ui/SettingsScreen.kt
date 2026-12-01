@@ -18,10 +18,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.caroule.domain.model.User
+import app.caroule.R
 import app.caroule.domain.model.ServerSettings
 import java.io.IOException
 import kotlinx.coroutines.launch
@@ -36,18 +38,18 @@ fun SettingsScreen(
 ) {
     var url by remember { mutableStateOf(initial?.serverUrl ?: "https://") }
     var token by remember { mutableStateOf(initial?.token ?: "") }
-    var testResult by remember { mutableStateOf<String?>(null) }
+    var testResult by remember { mutableStateOf<TestResult?>(null) }
     var testing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val settings = ServerSettings(url.trim(), token.trim())
     val complete = settings.serverUrl.startsWith("http") && settings.token.isNotEmpty()
 
     Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Settings", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall)
         OutlinedTextField(
             value = url,
             onValueChange = { url = it; testResult = null },
-            label = { Text("Server URL") },
+            label = { Text(stringResource(R.string.settings_server_url)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth(),
@@ -55,7 +57,7 @@ fun SettingsScreen(
         OutlinedTextField(
             value = token,
             onValueChange = { token = it; testResult = null },
-            label = { Text("Personal token") },
+            label = { Text(stringResource(R.string.settings_token)) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
@@ -67,18 +69,32 @@ fun SettingsScreen(
                     testing = true
                     scope.launch {
                         testResult = try {
-                            "Connected as ${testConnection(settings).firstName}"
+                            TestResult.Connected(testConnection(settings).firstName)
                         } catch (e: IOException) {
-                            "Connection failed: ${e.message}"
-                        } catch (e: IllegalArgumentException) {
-                            "Invalid server URL"
+                            TestResult.Failed(e.message.orEmpty())
+                        } catch (_: IllegalArgumentException) {
+                            TestResult.InvalidUrl
                         }
                         testing = false
                     }
                 },
-            ) { Text(if (testing) "Testing…" else "Test connection") }
-            Button(enabled = complete, onClick = { onSave(settings) }) { Text("Save") }
+            ) { Text(stringResource(if (testing) R.string.settings_testing else R.string.settings_test)) }
+            Button(enabled = complete, onClick = { onSave(settings) }) { Text(stringResource(R.string.settings_save)) }
         }
-        testResult?.let { Text(it) }
+        testResult?.let { Text(it.text()) }
     }
+}
+
+/** Outcome of the "Test connection" button. */
+private sealed interface TestResult {
+    data class Connected(val firstName: String) : TestResult
+    data class Failed(val cause: String) : TestResult
+    data object InvalidUrl : TestResult
+}
+
+@Composable
+private fun TestResult.text(): String = when (this) {
+    is TestResult.Connected -> stringResource(R.string.settings_connected_as, firstName)
+    is TestResult.Failed -> stringResource(R.string.settings_connection_failed, cause)
+    TestResult.InvalidUrl -> stringResource(R.string.settings_invalid_url)
 }

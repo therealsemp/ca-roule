@@ -37,3 +37,10 @@ Tests:
 - Each adapter has its own test where possible (MockWebServer for HTTP, a temp dir for files); this is where
   the JSON format of the API is checked.
 - Test packages mirror the main ones.
+
+Resources:
+- No user-facing text in Kotlin: every text is in `res/values/strings.xml` (`<plurals>` for counts), read with
+  `stringResource`/`pluralStringResource` in Compose or `getString`/`getQuantityString` elsewhere.
+- Keys are `snake_case`, prefixed by where they are shown: `tracking_…`, `settings_…`, `notification_…`
+  (`app_name` is the only exception). One key per place, even if the English text is the same elsewhere.
+- Group keys by screen in the file under a comment; comment any `%s`/`%d` whose meaning is not obvious.
