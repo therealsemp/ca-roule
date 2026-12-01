@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from docs/design/icon.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <group android:translateX="-2" android:translateY="1">
+        <path android:pathData="M65.15,64.18 a3.5,3.5 0 1,0 7.0,0 a3.5,3.5 0 1,0 -7.0,0" android:fillColor="#FFFFFF" android:fillAlpha="0.5" />
+        <path android:pathData="M57.04,71.60 a3.5,3.5 0 1,0 7.0,0 a3.5,3.5 0 1,0 -7.0,0" android:fillColor="#FFFFFF" android:fillAlpha="0.5" />
+        <path android:pathData="M50,80 C40,73 17,58 17,38 C17,27 25,19 35,19 C42,19 47,23 50,29 C53,23 58,19 65,19 C75,19 83,27 83,38 C83,45 80,51 76,56" android:strokeColor="#FFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M43.50,80.00 a6.5,6.5 0 1,0 13.0,0 a6.5,6.5 0 1,0 -13.0,0" android:fillColor="#FFFFFF" />
+        <path android:pathData="M65.00,56.00 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0" android:fillColor="#FFFFFF" android:fillAlpha="0.25" />
+        <path android:pathData="M69.50,56.00 a6.5,6.5 0 1,0 13.0,0 a6.5,6.5 0 1,0 -13.0,0" android:fillColor="#FFFFFF" />
+    </group>
+</vector>
