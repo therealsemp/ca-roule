@@ -1,0 +1,39 @@
+---
+paths:
+  - "android/**"
+---
+
+# Android app structure (hexagonal)
+
+Packages under `app.caroule`:
+
+```
+domain/            the app's logic, plain Kotlin
+  model/           data classes: TrackPoint, Batch, ActiveRide, User, ServerSettings, TrackingStatus
+  port/            interfaces the domain needs from the outside: RideServer, RideStore, BatchQueue, SettingsStore
+  *.kt             use cases: TrackingEngine, which owns the tracking state and publishes it as a StateFlow
+adapter/           implementations of the ports and Android entry points
+  http/            RideServer over OkHttp (HttpRideServer)
+  storage/         SharedPreferences, files, Keystore (PrefsRideStore, FileBatchQueue, PrefsSettingsStore)
+  android/         Android components driving the domain (TrackingService: GPS, timers, notification)
+ui/                Compose screens and MainActivity
+CaRouleApp.kt      wiring: the only place that creates adapters and plugs them into the ports
+```
+
+Dependency rules:
+- `domain` imports only `domain`, the Kotlin/Java standard library, kotlinx.coroutines and kotlinx.serialization
+  annotations. Never `android.*`, `androidx.*`, OkHttp, or `adapter`/`ui`.
+- An adapter implements a port and is named after its technology and the port: `<Tech><Port>` (`HttpRideServer`,
+  `FileBatchQueue`, `PrefsRideStore`). Its DTOs and JSON details stay private to it.
+- State lives in the domain: adapters drive the use cases and the UI observes their status; no state singleton
+  shared between an adapter and the UI. The domain reports problems as types (`TrackingProblem`), the UI turns
+  them into texts.
+- `ui` uses `domain` and gets its objects from `CaRouleApp`. The only adapter it may touch is an Android entry
+  point it has to start (`TrackingService.start/stop`).
+- No new port without a need; no interface for a single class that is not a port.
+
+Tests:
+- `domain` is tested in plain JVM unit tests with in-memory fakes of the ports, declared in the test file.
+- Each adapter has its own test where possible (MockWebServer for HTTP, a temp dir for files); this is where
+  the JSON format of the API is checked.
+- Test packages mirror the main ones.

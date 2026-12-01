@@ -1,20 +1,22 @@
 package app.caroule
 
 import android.app.Application
-import app.caroule.net.ApiClient
-import app.caroule.settings.ServerSettings
-import app.caroule.settings.SettingsStore
-import app.caroule.tracking.BatchQueue
-import app.caroule.tracking.PrefsRideStore
-import app.caroule.tracking.TrackingEngine
+import app.caroule.adapter.http.HttpRideServer
+import app.caroule.adapter.storage.FileBatchQueue
+import app.caroule.adapter.storage.PrefsRideStore
+import app.caroule.adapter.storage.PrefsSettingsStore
+import app.caroule.domain.TrackingEngine
+import app.caroule.domain.model.ServerSettings
+import app.caroule.domain.port.RideServer
+import app.caroule.domain.port.SettingsStore
 import java.io.File
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 
-/** Holds the app-wide objects (a tiny manual dependency container). */
+/** Wiring: creates the adapters and plugs them into the domain ports (a tiny manual dependency container). */
 class CaRouleApp : Application() {
 
-    val settings by lazy { SettingsStore(this) }
+    val settings: SettingsStore by lazy { PrefsSettingsStore(this) }
 
     private val http by lazy {
         OkHttpClient.Builder()
@@ -23,11 +25,11 @@ class CaRouleApp : Application() {
             .build()
     }
 
-    fun api(settings: ServerSettings) = ApiClient(settings.serverUrl, settings.token, http)
-
-    /** Engine for the configured server, or null if the app is not configured yet. */
-    fun engine(): TrackingEngine? {
-        val current = settings.load() ?: return null
-        return TrackingEngine(api(current), BatchQueue(File(filesDir, "batches")), PrefsRideStore(this))
+    /** The single engine of the app: the tracking service drives it, the screens observe its status. */
+    val engine by lazy {
+        TrackingEngine(HttpRideServer(settings::load, http), FileBatchQueue(File(filesDir, "batches")), PrefsRideStore(this))
     }
+
+    /** A server for settings not saved yet ("Test connection"). */
+    fun server(candidate: ServerSettings): RideServer = HttpRideServer({ candidate }, http)
 }

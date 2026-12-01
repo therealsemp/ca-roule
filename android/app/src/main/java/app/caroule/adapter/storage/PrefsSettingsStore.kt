@@ -1,34 +1,33 @@
-package app.caroule.settings
+package app.caroule.adapter.storage
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.core.content.edit
+import app.caroule.domain.model.ServerSettings
+import app.caroule.domain.port.SettingsStore
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Server URL and personal token entered once by the cyclist (US4). */
-data class ServerSettings(val serverUrl: String, val token: String)
-
 /**
- * Stores the settings in SharedPreferences. The token is encrypted with an AES key kept in the
+ * [SettingsStore] in SharedPreferences. The token is encrypted with an AES key kept in the
  * Android Keystore, so it is never stored in clear text on the phone.
  */
-class SettingsStore(context: Context) {
+class PrefsSettingsStore(context: Context) : SettingsStore {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    fun load(): ServerSettings? {
+    override fun load(): ServerSettings? {
         val url = prefs.getString(KEY_URL, null) ?: return null
         val encrypted = prefs.getString(KEY_TOKEN, null) ?: return null
         val token = runCatching { TokenCipher.decrypt(encrypted) }.getOrNull() ?: return null
         return ServerSettings(url, token)
     }
 
-    fun save(settings: ServerSettings) {
+    override fun save(settings: ServerSettings) {
         prefs.edit(commit = true) {
             putString(KEY_URL, settings.serverUrl.trim().trimEnd('/'))
             putString(KEY_TOKEN, TokenCipher.encrypt(settings.token.trim()))

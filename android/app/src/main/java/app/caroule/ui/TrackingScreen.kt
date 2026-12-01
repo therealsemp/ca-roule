@@ -27,17 +27,24 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.caroule.tracking.TrackingService
-import app.caroule.tracking.TrackingState
-import app.caroule.tracking.TrackingStatus.Phase
+import app.caroule.adapter.android.TrackingService
+import app.caroule.domain.model.TrackingProblem
+import app.caroule.domain.model.TrackingStatus
+import app.caroule.domain.model.TrackingStatus.Phase
 import java.text.DateFormat
+import kotlinx.coroutines.flow.StateFlow
 import java.util.Date
 
 /** Start/stop the ride (US1, US3) and share the tracking link (US5). */
 @Composable
-fun TrackingScreen(onEditSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun TrackingScreen(
+    status: StateFlow<TrackingStatus>,
+    onPermissionDenied: () -> Unit,
+    onEditSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
-    val status by TrackingState.status.collectAsStateWithLifecycle()
+    val status by status.collectAsStateWithLifecycle()
 
     val permissions = buildList {
         add(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -45,7 +52,7 @@ fun TrackingScreen(onEditSettings: () -> Unit, modifier: Modifier = Modifier) {
     }
     val requestPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) TrackingService.start(context)
-        else TrackingState.update { it.copy(error = "Location permission is required to track the ride") }
+        else onPermissionDenied()
     }
 
     Column(
@@ -81,7 +88,7 @@ fun TrackingScreen(onEditSettings: () -> Unit, modifier: Modifier = Modifier) {
             status.lastSentAt?.let { Text("Last sent at ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it))}") }
         }
 
-        status.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        status.problem?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
 
         status.shareUrl?.takeIf { status.phase != Phase.IDLE }?.let { url ->
             OutlinedButton(onClick = { shareLink(context, url) }, modifier = Modifier.fillMaxWidth()) {
@@ -93,6 +100,13 @@ fun TrackingScreen(onEditSettings: () -> Unit, modifier: Modifier = Modifier) {
             TextButton(onClick = onEditSettings) { Text("Settings") }
         }
     }
+}
+
+private fun TrackingProblem.text(): String = when (this) {
+    is TrackingProblem.StartFailed -> "Cannot start the ride: $cause"
+    is TrackingProblem.SendFailed -> "Not sent yet: $cause"
+    is TrackingProblem.StopFailed -> "Ride stopped, but the server could not be reached: $cause"
+    TrackingProblem.LocationPermissionMissing -> "Location permission is required to track the ride"
 }
 
 private fun hasLocationPermission(context: Context) =

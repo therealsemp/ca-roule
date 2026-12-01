@@ -1,17 +1,11 @@
-package app.caroule.tracking
+package app.caroule.adapter.storage
 
 import android.content.Context
 import androidx.core.content.edit
+import app.caroule.domain.model.ActiveRide
+import app.caroule.domain.port.RideStore
 
-/** The ride in progress, persisted so tracking can resume if the app process is restarted. */
-data class ActiveRide(val id: String, val shareUrl: String)
-
-interface RideStore {
-    fun load(): ActiveRide?
-    fun save(ride: ActiveRide)
-    fun clear()
-}
-
+/** [RideStore] in SharedPreferences. */
 class PrefsRideStore(context: Context) : RideStore {
     private val prefs = context.getSharedPreferences("ride", Context.MODE_PRIVATE)
 

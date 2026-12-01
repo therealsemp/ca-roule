@@ -1,4 +1,4 @@
-package app.caroule.tracking
+package app.caroule.adapter.android
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -17,14 +17,16 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import app.caroule.CaRouleApp
 import app.caroule.R
-import app.caroule.tracking.TrackingStatus.Phase
+import app.caroule.domain.TrackingEngine
+import app.caroule.domain.model.TrackPoint
+import app.caroule.domain.model.TrackingProblem
+import app.caroule.domain.model.TrackingStatus.Phase
 import app.caroule.ui.MainActivity
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
-import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,22 +37,20 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Foreground service that tracks the ride (US1–US3): requests GPS updates, and every
- * [BATCH_INTERVAL_MS] queues the new points as a batch and sends the queue to the server.
+ * Foreground service that keeps tracking alive with the screen off (US1–US3): feeds the GPS updates
+ * to the [TrackingEngine], and every [BATCH_INTERVAL_MS] makes it send the new points.
+ * All the tracking state lives in the engine; this class only wires Android to it.
  */
 class TrackingService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val locationClient by lazy { LocationServices.getFusedLocationProviderClient(this) }
-
-    private var engine: TrackingEngine? = null
+    private val engine: TrackingEngine get() = (application as CaRouleApp).engine
     private var tickJob: Job? = null
 
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
-            val engine = engine ?: return
             result.locations.forEach { engine.addPoint(it.toPoint()) }
-            TrackingState.update { it.copy(pointsSinceStart = it.pointsSinceStart + result.locations.size) }
         }
     }
 
@@ -73,42 +73,21 @@ class TrackingService : Service() {
     }
 
     private fun start() {
-        if (TrackingState.status.value.phase != Phase.IDLE) return
+        if (engine.status.value.phase != Phase.IDLE) return
         goForeground(getString(R.string.notification_starting))
-        TrackingState.update { TrackingStatus(phase = Phase.STARTING) }
-
-        val engine = (application as CaRouleApp).engine()
-        if (engine == null) return fail("The app is not configured")
-
         scope.launch {
-            try {
-                val ride = engine.start()
-                track(engine, ride)
-            } catch (e: IOException) {
-                Log.w(TAG, "Cannot start ride", e)
-                fail("Cannot start the ride: ${e.message}")
-            }
+            if (engine.start() != null) track() else quit()
         }
     }
 
     private fun resume() {
-        val engine = (application as CaRouleApp).engine()
-        val ride = engine?.ride
-        if (engine == null || ride == null) {
-            stopSelf()
-            return
-        }
+        if (engine.resume() == null) return quit()
         goForeground(getString(R.string.notification_title))
-        track(engine, ride)
+        track()
     }
 
-    private fun track(engine: TrackingEngine, ride: ActiveRide) {
-        this.engine = engine
-        TrackingState.update {
-            it.copy(phase = Phase.TRACKING, shareUrl = ride.shareUrl, pendingBatches = engine.pendingBatches, error = null)
-        }
+    private fun track() {
         updateNotification()
-
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, LOCATION_INTERVAL_MS)
             .setMinUpdateIntervalMillis(LOCATION_MIN_INTERVAL_MS)
             .build()
@@ -116,51 +95,29 @@ class TrackingService : Service() {
             locationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
         } catch (e: SecurityException) {
             Log.w(TAG, "Location permission missing", e)
-            TrackingState.update { it.copy(error = "Location permission missing") }
+            engine.report(TrackingProblem.LocationPermissionMissing)
         }
 
         tickJob = scope.launch {
             while (isActive) {
                 delay(BATCH_INTERVAL_MS)
-                report(engine.tick())
+                engine.tick()
+                updateNotification()
             }
         }
     }
 
     private fun stop() {
-        val engine = engine
-        if (engine == null || TrackingState.status.value.phase != Phase.TRACKING) return
-        TrackingState.update { it.copy(phase = Phase.STOPPING) }
+        if (engine.status.value.phase != Phase.TRACKING) return
         locationClient.removeLocationUpdates(locationCallback)
         tickJob?.cancel()
-
         scope.launch {
-            val result = engine.stop()
-            this@TrackingService.engine = null
-            TrackingState.update {
-                TrackingStatus(
-                    shareUrl = it.shareUrl,
-                    error = (result as? FlushResult.Failed)?.let { f -> "Ride stopped, but the server could not be reached: ${f.error.message}" },
-                )
-            }
-            ServiceCompat.stopForeground(this@TrackingService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            engine.stop()
+            quit()
         }
     }
 
-    private fun report(result: FlushResult) {
-        val pending = engine?.pendingBatches ?: 0
-        TrackingState.update {
-            when (result) {
-                FlushResult.Done -> it.copy(pendingBatches = pending, lastSentAt = System.currentTimeMillis(), error = null)
-                is FlushResult.Failed -> it.copy(pendingBatches = pending, error = "Not sent yet: ${result.error.message}")
-            }
-        }
-        updateNotification()
-    }
-
-    private fun fail(message: String) {
-        TrackingState.update { TrackingStatus(error = message) }
+    private fun quit() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -173,7 +130,7 @@ class TrackingService : Service() {
     }
 
     private fun updateNotification() {
-        val status = TrackingState.status.value
+        val status = engine.status.value
         val text = buildString {
             append("${status.pointsSinceStart} points")
             if (status.pendingBatches > 0) append(" · ${status.pendingBatches} batches waiting for network")

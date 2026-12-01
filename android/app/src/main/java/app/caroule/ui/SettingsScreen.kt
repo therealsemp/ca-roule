@@ -21,8 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import app.caroule.net.User
-import app.caroule.settings.ServerSettings
+import app.caroule.domain.model.User
+import app.caroule.domain.model.ServerSettings
 import java.io.IOException
 import kotlinx.coroutines.launch
 

@@ -1,0 +1,152 @@
+package app.caroule.domain
+
+import app.caroule.domain.model.ActiveRide
+import app.caroule.domain.model.Batch
+import app.caroule.domain.model.TrackPoint
+import app.caroule.domain.model.TrackingProblem
+import app.caroule.domain.model.TrackingStatus
+import app.caroule.domain.model.TrackingStatus.Phase
+import app.caroule.domain.port.BatchQueue
+import app.caroule.domain.port.RideServer
+import app.caroule.domain.port.RideStore
+import java.io.IOException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * Tracking logic, independent of Android: starts and stops the ride, collects points, cuts them into
+ * batches, queues the batches and sends them in chronological order. Publishes its [status].
+ *
+ * Thread-safety: [addPoint] and [report] may be called from any thread; the other operations are serialised.
+ */
+class TrackingEngine(
+    private val server: RideServer,
+    private val queue: BatchQueue,
+    private val store: RideStore,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    private val mutex = Mutex()
+    private val buffer = mutableListOf<TrackPoint>()
+    private val _status = MutableStateFlow(TrackingStatus())
+
+    val status: StateFlow<TrackingStatus> = _status.asStateFlow()
+
+    /** The ride in progress, if any. */
+    val ride: ActiveRide? get() = store.load()
+
+    /**
+     * Creates a ride on the server. Returns null if tracking is not idle, or if the server cannot be
+     * reached ([TrackingProblem.StartFailed]): no ride is started without the server.
+     */
+    suspend fun start(): ActiveRide? {
+        if (!moveFrom(Phase.IDLE, to = Phase.STARTING)) return null
+        return mutex.withLock {
+            val ride = try {
+                server.createRide()
+            } catch (e: IOException) {
+                _status.value = TrackingStatus(problem = TrackingProblem.StartFailed(e.message))
+                return@withLock null
+            }
+            synchronized(buffer) { buffer.clear() }
+            queue.clear()
+            store.save(ride)
+            _status.value = TrackingStatus(phase = Phase.TRACKING, shareUrl = ride.shareUrl)
+            ride
+        }
+    }
+
+    /** Picks up the ride in progress after the app process was restarted. Returns null if there is none. */
+    fun resume(): ActiveRide? {
+        val ride = store.load() ?: return null
+        _status.update { it.copy(phase = Phase.TRACKING, shareUrl = ride.shareUrl, pendingBatches = queue.size()) }
+        return ride
+    }
+
+    fun addPoint(point: TrackPoint) {
+        synchronized(buffer) { buffer.add(point) }
+        _status.update { it.copy(pointsSinceStart = it.pointsSinceStart + 1) }
+    }
+
+    fun report(problem: TrackingProblem) {
+        _status.update { it.copy(problem = problem) }
+    }
+
+    /** Moves the buffered points into a new queued batch, then sends everything queued. */
+    suspend fun tick(): FlushResult = mutex.withLock {
+        cutBatch()
+        val result = flush()
+        _status.update {
+            when (result) {
+                FlushResult.Done -> it.copy(pendingBatches = 0, lastSentAt = clock(), problem = null)
+                is FlushResult.Failed ->
+                    it.copy(pendingBatches = queue.size(), problem = TrackingProblem.SendFailed(result.error.message))
+            }
+        }
+        result
+    }
+
+    /**
+     * Sends the remaining points and ends the ride. The local state is cleared even if
+     * the server cannot be reached: points not sent by then are lost ([TrackingProblem.StopFailed]).
+     */
+    suspend fun stop(): FlushResult {
+        if (!moveFrom(Phase.TRACKING, to = Phase.STOPPING)) return FlushResult.Done
+        return mutex.withLock {
+            var result: FlushResult = FlushResult.Done
+            store.load()?.let { ride ->
+                cutBatch()
+                result = flush()
+                try {
+                    server.stopRide(ride.id)
+                } catch (e: IOException) {
+                    result = FlushResult.Failed(e)
+                }
+            }
+            synchronized(buffer) { buffer.clear() }
+            queue.clear()
+            store.clear()
+            val problem = (result as? FlushResult.Failed)?.let { TrackingProblem.StopFailed(it.error.message) }
+            _status.update { TrackingStatus(shareUrl = it.shareUrl, problem = problem) }
+            result
+        }
+    }
+
+    /** Atomically changes the phase if it is [phase]; returns false otherwise. */
+    private fun moveFrom(phase: Phase, to: Phase): Boolean {
+        while (true) {
+            val current = _status.value
+            if (current.phase != phase) return false
+            if (_status.compareAndSet(current, current.copy(phase = to, problem = null))) return true
+        }
+    }
+
+    private fun cutBatch() {
+        if (store.load() == null) return
+        val points = synchronized(buffer) { buffer.toList().also { buffer.clear() } }
+        if (points.isNotEmpty()) queue.add(Batch(points))
+    }
+
+    /** Sends queued batches oldest first, stopping at the first one that must be retried. */
+    private suspend fun flush(): FlushResult {
+        val ride = store.load() ?: return FlushResult.Done
+        while (true) {
+            val batch = queue.oldest() ?: return FlushResult.Done
+            try {
+                // Accepted or rejected for good (SendResult): in both cases the batch leaves the queue.
+                server.sendBatch(ride.id, batch)
+            } catch (e: IOException) {
+                return FlushResult.Failed(e)
+            }
+            queue.remove(batch)
+        }
+    }
+}
+
+sealed interface FlushResult {
+    data object Done : FlushResult
+    data class Failed(val error: IOException) : FlushResult
+}

@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import app.caroule.CaRouleApp
+import app.caroule.domain.model.TrackingProblem
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,7 +33,7 @@ class MainActivity : ComponentActivity() {
                     if (editingSettings) {
                         SettingsScreen(
                             initial = app.settings.load(),
-                            testConnection = { app.api(it).me() },
+                            testConnection = { app.server(it).me() },
                             onSave = {
                                 app.settings.save(it)
                                 editingSettings = false
@@ -40,7 +41,12 @@ class MainActivity : ComponentActivity() {
                             modifier = modifier,
                         )
                     } else {
-                        TrackingScreen(onEditSettings = { editingSettings = true }, modifier = modifier)
+                        TrackingScreen(
+                            status = app.engine.status,
+                            onPermissionDenied = { app.engine.report(TrackingProblem.LocationPermissionMissing) },
+                            onEditSettings = { editingSettings = true },
+                            modifier = modifier,
+                        )
                     }
                 }
             }

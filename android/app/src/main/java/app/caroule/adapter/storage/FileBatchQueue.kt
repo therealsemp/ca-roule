@@ -1,34 +1,36 @@
-package app.caroule.tracking
+package app.caroule.adapter.storage
 
+import app.caroule.domain.model.Batch
+import app.caroule.domain.port.BatchQueue
 import java.io.File
+import kotlinx.serialization.json.Json
 
 /**
- * Batches waiting to be sent, persisted as one JSON file per batch so they survive an app restart.
- * Files are named after the batch time [Batch.t], so they come back in chronological order, which is
- * the order they must be sent in.
+ * [BatchQueue] as one JSON file per batch, named after the batch time [Batch.t] so that file name
+ * order is time order.
  */
-class BatchQueue(private val dir: File) {
+class FileBatchQueue(private val dir: File) : BatchQueue {
 
     init {
         dir.mkdirs()
     }
 
-    fun add(batch: Batch) {
+    override fun add(batch: Batch) {
         val tmp = File(dir, "${name(batch.t)}.tmp")
-        tmp.writeText(batch.toJson())
+        tmp.writeText(Json.encodeToString(batch))
         // Rename is atomic: a crash never leaves a half-written batch in the queue.
         check(tmp.renameTo(file(batch.t))) { "Cannot write batch ${batch.t}" }
     }
 
-    fun oldest(): Batch? = files().firstOrNull()?.let { Batch.fromJson(it.readText()) }
+    override fun oldest(): Batch? = files().firstOrNull()?.let { Json.decodeFromString<Batch>(it.readText()) }
 
-    fun remove(batch: Batch) {
+    override fun remove(batch: Batch) {
         file(batch.t).delete()
     }
 
-    fun size(): Int = files().size
+    override fun size(): Int = files().size
 
-    fun clear() {
+    override fun clear() {
         dir.listFiles()?.forEach { it.delete() }
     }
 

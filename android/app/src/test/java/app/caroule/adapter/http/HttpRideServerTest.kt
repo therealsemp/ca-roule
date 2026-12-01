@@ -1,7 +1,11 @@
-package app.caroule.net
+package app.caroule.adapter.http
 
-import app.caroule.tracking.Batch
-import app.caroule.tracking.TrackPoint
+import app.caroule.domain.model.ActiveRide
+import app.caroule.domain.model.Batch
+import app.caroule.domain.model.ServerSettings
+import app.caroule.domain.model.TrackPoint
+import app.caroule.domain.model.User
+import app.caroule.domain.port.SendResult
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -11,21 +15,21 @@ import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 
-class ApiClientTest {
+class HttpRideServerTest {
     private val server = MockWebServer()
-    private lateinit var client: ApiClient
+    private lateinit var client: HttpRideServer
 
     @Before
     fun setUp() {
         server.start()
         // Trailing slash on purpose: it must be ignored.
-        client = ApiClient(server.url("/").toString(), "secret")
+        client = HttpRideServer({ ServerSettings(server.url("/").toString(), "secret") })
     }
 
     @After
     fun tearDown() = server.close()
 
-    private val batch = Batch(listOf(TrackPoint(1, 45.0, 5.0, null)))
+    private val batch = Batch(listOf(TrackPoint(1000, 45.5, 5.25, 4.0), TrackPoint(2000, -12.0, 170.0, null)))
 
     private fun respond(code: Int, body: String = "") =
         server.enqueue(MockResponse.Builder().code(code).body(body).build())
@@ -40,21 +44,24 @@ class ApiClientTest {
     }
 
     @Test
-    fun `createRide parses the response`() = runTest {
+    fun `createRide returns the ride and its share link`() = runTest {
         respond(201, """{"id":"abc","shareUrl":"https://x/s/t","startedAt":42}""")
-        assertEquals(CreatedRide("abc", "https://x/s/t", 42), client.createRide())
+        assertEquals(ActiveRide("abc", "https://x/s/t"), client.createRide())
         val request = server.takeRequest()
         assertEquals("POST", request.method)
         assertEquals("/api/rides", request.target)
     }
 
     @Test
-    fun `sendBatch posts the batch JSON`() = runTest {
+    fun `sendBatch posts the points as JSON objects`() = runTest {
         respond(204)
         assertEquals(SendResult.ACCEPTED, client.sendBatch("abc", batch))
         val request = server.takeRequest()
         assertEquals("/api/rides/abc/batches", request.target)
-        assertEquals(batch.toJson(), request.body?.utf8())
+        assertEquals(
+            """{"points":[{"t":1000,"lat":45.5,"lon":5.25,"acc":4.0},{"t":2000,"lat":-12.0,"lon":170.0,"acc":null}]}""",
+            request.body?.utf8(),
+        )
     }
 
     @Test

@@ -31,7 +31,7 @@
         </activity>
 
         <service
-            android:name=".tracking.TrackingService"
+            android:name=".adapter.android.TrackingService"
             android:exported="false"
             android:foregroundServiceType="location" />
     </application>

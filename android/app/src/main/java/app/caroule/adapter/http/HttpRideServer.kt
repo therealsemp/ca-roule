@@ -1,6 +1,11 @@
-package app.caroule.net
+package app.caroule.adapter.http
 
-import app.caroule.tracking.Batch
+import app.caroule.domain.model.ActiveRide
+import app.caroule.domain.model.Batch
+import app.caroule.domain.model.ServerSettings
+import app.caroule.domain.model.User
+import app.caroule.domain.port.RideServer
+import app.caroule.domain.port.SendResult
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -13,51 +18,34 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
-@Serializable
-data class User(val id: Int, val email: String, val firstName: String)
-
-@Serializable
-data class CreatedRide(val id: String, val shareUrl: String, val startedAt: Long)
-
 /** The server answered with an unexpected HTTP status. */
 class HttpException(val status: Int, message: String) : IOException("HTTP $status: $message")
 
-/** Outcome of sending a batch. */
-enum class SendResult {
-    /** Stored (or already stored): remove it from the queue. */
-    ACCEPTED,
-
-    /** Refused for good (invalid batch, unknown or ended ride): retrying will not help, drop it. */
-    REJECTED,
-}
-
-/** The server API used by the app (docs/api.md). */
-interface CaRouleApi {
-    suspend fun me(): User
-    suspend fun createRide(): CreatedRide
-    /** Throws [IOException] when the batch should be retried later (network error, server error, bad token). */
-    suspend fun sendBatch(rideId: String, batch: Batch): SendResult
-    suspend fun stopRide(rideId: String)
-}
-
-class ApiClient(
-    baseUrl: String,
-    private val token: String,
+/**
+ * [RideServer] over HTTP with OkHttp, authenticated with the user's token. [settings] is read at each
+ * call, so a change in the settings applies without recreating anything; null means not configured.
+ */
+class HttpRideServer(
+    private val settings: () -> ServerSettings?,
     private val http: OkHttpClient = OkHttpClient(),
-) : CaRouleApi {
+) : RideServer {
 
-    private val baseUrl = baseUrl.trim().trimEnd('/')
+    /** Response of `POST /api/rides`. */
+    @Serializable
+    private data class CreatedRide(val id: String, val shareUrl: String, val startedAt: Long)
+
     private val json = Json { ignoreUnknownKeys = true }
     private val jsonType = "application/json".toMediaType()
     private val emptyBody = ByteArray(0).toRequestBody(null)
 
     override suspend fun me(): User = call("GET", "/api/users/me") { decode(it) }
 
-    override suspend fun createRide(): CreatedRide = call("POST", "/api/rides", emptyBody) { decode(it) }
+    override suspend fun createRide(): ActiveRide =
+        call("POST", "/api/rides", emptyBody) { decode<CreatedRide>(it) }.let { ActiveRide(it.id, it.shareUrl) }
 
     override suspend fun sendBatch(rideId: String, batch: Batch): SendResult =
         try {
-            call("POST", "/api/rides/$rideId/batches", batch.toJson().toRequestBody(jsonType)) {}
+            call("POST", "/api/rides/$rideId/batches", json.encodeToString(batch).toRequestBody(jsonType)) {}
             SendResult.ACCEPTED
         } catch (e: HttpException) {
             // 400 invalid batch, 404 unknown ride, 409 ride ended: resending would fail again.
@@ -72,9 +60,10 @@ class ApiClient(
 
     private suspend fun <T> call(method: String, path: String, body: RequestBody? = null, read: (Response) -> T): T =
         withContext(Dispatchers.IO) {
+            val current = settings() ?: throw IOException("The app is not configured")
             val request = Request.Builder()
-                .url(baseUrl + path)
-                .header("Authorization", "Bearer $token")
+                .url(current.serverUrl.trim().trimEnd('/') + path)
+                .header("Authorization", "Bearer ${current.token}")
                 .method(method, body)
                 .build()
             http.newCall(request).execute().use { response ->
