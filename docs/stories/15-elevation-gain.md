@@ -2,6 +2,8 @@
 
 **Role:** Follower
 
+**Status:** not started.
+
 As a follower, I want to see the elevation gain of the ride, to know how hard it is.
 
 **Priority:** epic for the very end, after all the other stories.

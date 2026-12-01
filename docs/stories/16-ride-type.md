@@ -2,6 +2,8 @@
 
 **Role:** Cyclist
 
+**Status:** not started.
+
 As a cyclist, I want to choose the type of my ride (cycling only at first), so that tracking uses settings that suit it.
 
 **Priority:** later, after the core stories.

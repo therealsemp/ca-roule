@@ -2,6 +2,8 @@
 
 **Role:** Cyclist
 
+**Status:** not started.
+
 As a cyclist, I want to download the app from the website and have it already set up for the right server, so
 that I have nothing to configure except signing in (US14). I can also send the download link to a friend.
 

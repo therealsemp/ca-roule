@@ -4,40 +4,81 @@ The rules the product must respect at all times, whatever the story being built.
 build; this file is what must stay true. Check every change against it, and add a rule here when a new one is
 decided.
 
+## Scope
+
+- Simple tracking to reassure loved ones, not a sports platform: no ride history, no sports analysis, no group
+  view, no permanent link per cyclist, no iOS app.
+- A small, closed group of cyclists: no open sign-up; the administrator creates the users.
+- Everything runs on free tiers (Cloudflare Workers + D1).
+- Everything shown to users is in French (app and tracking page); docs, code and commits are in English.
+
+## Architecture
+
+- The phone measures, the server stores, the tracking page computes: the server validates and stores the packets
+  as received, never filters or changes points, and computes no stats.
+- Points are sent in packets; a packet is identified by the time of its earliest point, so resending it is
+  harmless (stored once). The app sends its packets in chronological order, one at a time.
+- One API contract between the app and the server, `docs/api.md`, with no shared code: both sides test the exact
+  JSON.
+- Timestamps are epoch milliseconds everywhere.
+
+## Accounts and security
+
+- A user has an e-mail, a first name and one or more API tokens (one per phone); tokens are random, sent as
+  `Authorization: Bearer`, and stored as SHA-256 hashes only.
+- Regenerating a user's token revokes the old ones at once.
+- A ride's id is 128 random bits; it is the share link and the only secret of the public tracking page.
+
 ## Tracking
 
+- A ride exists only on the server: if the server cannot be reached or refuses the token at start, no ride is
+  started and the app says why. Without a GPS fix, the ride starts anyway and waits for the first position.
 - Position measured every 2 s, high accuracy (values to revisit with US16, ride type).
 - Points are sent in packets every 30 s; the tracking page refreshes every 30 s.
-- The server stores the packets as received: it never filters or changes points.
+- Unsent packets are kept on the phone and resent in order; network and server errors are retried at each send.
+  Packets refused for good (invalid packet, unknown or ended ride) are dropped.
 - Stats (distance, duration, average speed) are computed from the raw points, with the same rules on the
   tracking page and in the app:
   - points with an accuracy worse than 30 m are ignored;
   - a point not later than the previous kept point is ignored;
   - no speed filter.
-- The share link of a ride is its random id.
+- Stopping sends the remaining points, then ends the ride; the phone forgets the ride even if the server cannot
+  be reached.
+
+## Tracking page
+
+- Public, no account: the link is enough.
+- Shows the track, the current position, start time, distance, duration, average speed and how long ago the last
+  position was received; the start time shown is the first point's.
+- States, each with its own banner: waiting for the first position, live, no news (no new point for more than
+  5 min), finished (with its end time and the full track), connection problem, ride unavailable.
+- Loads all packets once, then only the newer ones; stops refreshing once the ride is finished.
+- Readable on a phone. The map credits (OpenStreetMap…) always stay visible.
 
 ## Android app
 
-- The app is in French only.
 - While a ride is tracked, its notification shows as an icon in the status bar and as a card in the notification
-  shade (tapping it opens the app): no sound, no vibration, no pop-up, no dot or badge on the launcher icon.
+  shade (tapping it opens the app): no sound, no vibration, no pop-up, no dot or badge on the launcher icon. It
+  has a "stop" action.
 - The ride notification shows the start time and how long ago the position was last sent successfully
   ("Départ à 14 h 05 · position envoyée il y a 12 s"), kept current every 10 s, then the problem if any (packets
   waiting for the network, refused token).
+- The tracking link is shared with the Android share sheet (SMS, messaging apps…); the server sends no e-mail.
+- The token is stored encrypted on the phone.
 - Settings are saved only after a successful connection check with the server; the cyclist's first name
   returned by the server is kept for the home screen.
 - A token refused by the server (HTTP 401) is never shown as a network problem: "Jeton refusé" with a button to
   the settings, on the home screen (no ride is started) and during a ride (also in the notification).
 - During a ride with a refused token, packets stay on the phone and are not resent until the settings are
-  saved again; then they are sent in order. Packets refused for good (invalid packet, unknown or ended ride) are
-  dropped. Network and server errors are retried at each send.
+  saved again; then they are sent in order.
 - While an action waits for the server, its buttons are locked and the wait is shown where the result will
   appear (e.g. "Vérification en cours…" in the box that then shows "Connecté en tant que …").
+- Problems are reported by the tracking logic as types; the screens turn them into texts.
 
 ## Design
 
 - Brand colours: violet `#7557DC`, graphite `#292735`, light grey `#F2F1F7`, white. Light and dark themes
-  follow the phone. Font: Manrope.
+  follow the phone. Font: Manrope. The app and the tracking page share the same look.
 - Logo: the heart-shaped GPS trace (`docs/design/icon.svg`), never the former trace with a pin, on every
   screen that shows a logo, including the splash screen.
 - Launcher icon: the heart, centred in the launcher's shape, with no border of its own.
@@ -45,4 +86,3 @@ decided.
   and "?" in violet, a little smaller; "Ça roule ?" alone if the first name is unknown.
 - Home screen illustration: a light rising between two mountains, and a fine, realistic cyclist silhouette
   climbing the front slope in the middle (as in the brand mockup), not a cartoon.
-- Tracking page map: the OpenStreetMap credits always stay visible.

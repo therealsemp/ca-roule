@@ -2,4 +2,6 @@
 
 **Role:** Cyclist
 
-As a cyclist, I want to be able to send the tracking link by SMS or messaging app via the Android share sheet, in addition to the automatic e-mail.
+**Status:** done: "Partager le lien" button on the ride screen.
+
+As a cyclist, I want to be able to send the tracking link by SMS or messaging app via the Android share sheet.

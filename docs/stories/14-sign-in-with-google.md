@@ -2,6 +2,8 @@
 
 **Role:** Cyclist
 
+**Status:** not started.
+
 As a cyclist, I want to sign in once in the app with my Google account, so that I get my API token without having to copy it by hand.
 
 ## Acceptance criteria

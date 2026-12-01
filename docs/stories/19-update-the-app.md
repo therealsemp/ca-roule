@@ -2,6 +2,8 @@
 
 **Role:** Cyclist
 
+**Status:** not started.
+
 As a cyclist, I want the app to tell me when a new version is available and let me install it in one tap,
 since it does not come from the Play Store.
 

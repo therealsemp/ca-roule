@@ -5,7 +5,7 @@ Four stages, each usable on its own. The backend comes first because it can be t
 1. **Minimal backend**: rides, packet reception and storage, map page with stats computation (US1 to US3 server side, US8, US9). Tested with a script that replays a GPX.
 2. **Profiles and security**: users table, hashed tokens, admin commands (US11, US12), automatic purge (US13).
 3. **Android app**: configuration, tracking service, packet uploads, offline queue, stop from the notification (US1 to US5).
-4. **Comfort**: e-mail at start (US6, US7), closing forgotten rides (US10).
+4. **Comfort**: closing forgotten rides (US10).
 
 ## Open questions
 

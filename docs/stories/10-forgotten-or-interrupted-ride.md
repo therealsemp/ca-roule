@@ -2,6 +2,8 @@
 
 **Role:** Cyclist
 
+**Status:** not started (no Cron Trigger yet).
+
 As a cyclist, if I forget to stop the ride or if my phone shuts down, I want it to close on its own, without making people think I am back home.
 
 ## Acceptance criteria

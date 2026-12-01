@@ -4,8 +4,10 @@ Questions set aside while building the first simple version of the server. To be
 
 ## Scope and documentation
 
-- [ ] The docs (description, architecture, technical choices, US7, US10, US13, roadmap) still describe e-mail at start, the cron, forgotten rides, automatic purge and the 300 m masking, which are not built. Notification will be sent by the Android app (SMS). Update the docs story by story.
-- [ ] US6 (recipients per cyclist): still needed now that the notification is sent by the app? The `recipients` column was not created.
+- [ ] Stories and specifications are up to date (statuses in `docs/stories/README.md`). The description,
+  architecture, technical choices and roadmap still describe e-mail at start (US6 and US7, dropped: the link
+  is shared from the app), the 300 m masking at both ends of the track, Room and Retrofit/Ktor (the app uses
+  files and OkHttp), and "points every 2 to 5 s".
 - [ ] Roadmap stages no longer match what was built (profiles and tokens are already done).
 
 ## API
