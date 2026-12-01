@@ -19,10 +19,18 @@ decided.
 ## Android app
 
 - The app is in French only.
-- While a ride is tracked, its notification is in the status bar and the notification shade only: no dot or
-  badge on the launcher icon.
+- While a ride is tracked, its notification shows as an icon in the status bar and as a card in the notification
+  shade (tapping it opens the app): no sound, no vibration, no pop-up, no dot or badge on the launcher icon.
+- The ride notification shows the start time and how long ago the position was last sent successfully
+  ("Départ à 14 h 05 · position envoyée il y a 12 s"), kept current every 10 s, then the problem if any (packets
+  waiting for the network, refused token).
 - Settings are saved only after a successful connection check with the server; the cyclist's first name
   returned by the server is kept for the home screen.
+- A token refused by the server (HTTP 401) is never shown as a network problem: "Jeton refusé" with a button to
+  the settings, on the home screen (no ride is started) and during a ride (also in the notification).
+- During a ride with a refused token, packets stay on the phone and are not resent until the settings are
+  saved again; then they are sent in order. Packets refused for good (invalid packet, unknown or ended ride) are
+  dropped. Network and server errors are retried at each send.
 - While an action waits for the server, its buttons are locked and the wait is shown where the result will
   appear (e.g. "Vérification en cours…" in the box that then shows "Connecté en tant que …").
 

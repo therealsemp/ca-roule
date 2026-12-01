@@ -117,6 +117,7 @@ fun TrackingScreen(
         )
         Phase.TRACKING, Phase.STOPPING -> RideContent(
             status = status,
+            onEditSettings = onEditSettings,
             onStop = { TrackingService.stop(context) },
             onShare = { url -> shareLink(context, url) },
             modifier = modifier,
@@ -171,7 +172,7 @@ private fun HomeContent(
             }
             Spacer(Modifier.height(48.dp))
 
-            status.problem?.let { ProblemCard(it) }
+            status.problem?.let { ProblemCard(it, onEditSettings) }
             Spacer(Modifier.height(16.dp))
             Button(
                 onClick = onStart,
@@ -268,7 +269,13 @@ private fun Hills(modifier: Modifier) {
 // --- Ride in progress ------------------------------------------------------------------------
 
 @Composable
-private fun RideContent(status: TrackingStatus, onStop: () -> Unit, onShare: (String) -> Unit, modifier: Modifier) {
+private fun RideContent(
+    status: TrackingStatus,
+    onEditSettings: () -> Unit,
+    onStop: () -> Unit,
+    onShare: (String) -> Unit,
+    modifier: Modifier,
+) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(1_000)
@@ -302,6 +309,10 @@ private fun RideContent(status: TrackingStatus, onStop: () -> Unit, onShare: (St
         PulseRing(Modifier.size(240.dp))
         Spacer(Modifier.height(28.dp))
         StatusPill(status, now)
+        if (status.problem == TrackingProblem.TokenRejected && !stopping) {
+            Spacer(Modifier.height(12.dp))
+            OpenSettingsButton(onEditSettings)
+        }
         Spacer(Modifier.weight(1f))
 
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
@@ -395,7 +406,7 @@ private fun StatusPill(status: TrackingStatus, now: Long) {
     val pending = status.pendingTrackPointPackets
     val (icon, tone) = when {
         status.phase == Phase.STOPPING -> R.drawable.ic_hourglass to Tone.Neutral
-        problem == TrackingProblem.LocationPermissionMissing -> R.drawable.ic_alert to Tone.Error
+        problem == TrackingProblem.LocationPermissionMissing || problem == TrackingProblem.TokenRejected -> R.drawable.ic_alert to Tone.Error
         pending > 0 -> R.drawable.ic_alert to Tone.Warning
         status.lastSentAt != null -> R.drawable.ic_check to Tone.Ok
         else -> R.drawable.ic_hourglass to Tone.Neutral
@@ -403,6 +414,7 @@ private fun StatusPill(status: TrackingStatus, now: Long) {
     val title = when {
         status.phase == Phase.STOPPING -> stringResource(R.string.tracking_stopping)
         problem == TrackingProblem.LocationPermissionMissing -> stringResource(R.string.tracking_problem_location_permission)
+        problem == TrackingProblem.TokenRejected -> stringResource(R.string.tracking_token_rejected_title)
         pending > 0 -> stringResource(R.string.tracking_offline_title)
         status.lastSentAt != null -> stringResource(R.string.tracking_sent_title)
         else -> stringResource(R.string.tracking_waiting_title)
@@ -410,6 +422,7 @@ private fun StatusPill(status: TrackingStatus, now: Long) {
     val text = when {
         status.phase == Phase.STOPPING || problem == TrackingProblem.LocationPermissionMissing -> null
         pending > 0 -> pluralStringResource(R.plurals.tracking_track_point_packets_waiting, pending, pending)
+        problem == TrackingProblem.TokenRejected -> stringResource(R.string.tracking_token_rejected_text)
         status.lastSentAt != null -> formatAge(now - status.lastSentAt)
         else -> stringResource(R.string.tracking_waiting_text)
     }
@@ -465,21 +478,38 @@ private fun VerticalDivider(height: Dp = 56.dp) {
 // --- Problems on the home screen ---------------------------------------------------------------
 
 @Composable
-private fun ProblemCard(problem: TrackingProblem) {
+private fun ProblemCard(problem: TrackingProblem, onEditSettings: () -> Unit) {
     val text = when (problem) {
+        TrackingProblem.TokenRejected -> stringResource(R.string.tracking_problem_token_rejected)
         is TrackingProblem.StartFailed -> stringResource(R.string.tracking_problem_start_failed, problem.cause.orEmpty())
         is TrackingProblem.StopFailed -> stringResource(R.string.tracking_problem_stop_failed, problem.cause.orEmpty())
         TrackingProblem.LocationPermissionMissing -> stringResource(R.string.tracking_problem_location_permission)
         // Sending problems belong to a ride in progress; once back home they no longer matter.
         is TrackingProblem.SendFailed -> return
     }
-    Row(
+    Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(brand.redSoft).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = brand.red, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(12.dp))
-        Text(text, color = brand.text, style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = brand.red, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(text, color = brand.text, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (problem == TrackingProblem.TokenRejected) {
+            Spacer(Modifier.height(10.dp))
+            OpenSettingsButton(onEditSettings)
+        }
+    }
+}
+
+/** Leads to the settings to fix a refused token. */
+@Composable
+private fun OpenSettingsButton(onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, shape = RoundedCornerShape(30.dp), border = BorderStroke(1.dp, brand.red)) {
+        Icon(painterResource(R.drawable.ic_settings), contentDescription = null, tint = brand.red, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.tracking_token_rejected_open_settings), color = brand.red, style = MaterialTheme.typography.labelLarge)
     }
 }
 

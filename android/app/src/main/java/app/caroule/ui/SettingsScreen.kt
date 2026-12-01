@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import app.caroule.R
 import app.caroule.domain.model.ServerSettings
 import app.caroule.domain.model.User
+import app.caroule.domain.port.TokenRejectedException
 import app.caroule.ui.theme.brand
 import java.io.IOException
 import kotlinx.coroutines.launch
@@ -76,6 +77,8 @@ fun SettingsScreen(
         scope.launch {
             val result = try {
                 TestResult.Connected(testConnection(settings).firstName)
+            } catch (_: TokenRejectedException) {
+                TestResult.TokenRejected
             } catch (e: IOException) {
                 TestResult.Failed(e.message.orEmpty())
             } catch (_: IllegalArgumentException) {
@@ -201,6 +204,7 @@ private sealed interface TestResult {
     data class Connected(val firstName: String) : TestResult
     data class Failed(val cause: String) : TestResult
     data object InvalidUrl : TestResult
+    data object TokenRejected : TestResult
 }
 
 @Composable
@@ -209,4 +213,5 @@ private fun TestResult.text(): String = when (this) {
     is TestResult.Connected -> stringResource(R.string.settings_connected_as, firstName)
     is TestResult.Failed -> stringResource(R.string.settings_connection_failed, cause)
     TestResult.InvalidUrl -> stringResource(R.string.settings_invalid_url)
+    TestResult.TokenRejected -> stringResource(R.string.settings_token_rejected)
 }

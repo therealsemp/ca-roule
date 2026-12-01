@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performTextReplacement
 import app.caroule.R
 import app.caroule.domain.model.ServerSettings
 import app.caroule.domain.model.User
+import app.caroule.domain.port.TokenRejectedException
 import app.caroule.ui.theme.CaRouleTheme
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -66,6 +67,15 @@ class SettingsScreenTest {
         assertEquals(ServerSettings("http://10.0.2.2:8787", "secret"), tested)
         assertEquals(ServerSettings("http://10.0.2.2:8787", "secret"), saved)
         assertEquals("Julien", savedName)
+    }
+
+    @Test
+    fun `a refused token is said plainly`() {
+        show { throw TokenRejectedException("HTTP 401: unauthorized") }
+        fill("https://caroule.test", "wrong")
+        compose.onNodeWithText(text(R.string.settings_test)).performClick()
+
+        compose.onNodeWithText(text(R.string.settings_token_rejected)).assertExists()
     }
 
     @Test

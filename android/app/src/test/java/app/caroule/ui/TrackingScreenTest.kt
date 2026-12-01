@@ -112,6 +112,23 @@ class TrackingScreenTest {
     }
 
     @Test
+    fun `a refused token at start leads to the settings`() {
+        status.value = TrackingStatus(problem = TrackingProblem.TokenRejected)
+        compose.onNodeWithText(text(R.string.tracking_problem_token_rejected)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tracking_token_rejected_open_settings)).performClick()
+        assertTrue(settingsOpened)
+    }
+
+    @Test
+    fun `a refused token during a ride is not shown as a network problem`() {
+        status.value = TrackingStatus(Phase.TRACKING, pendingTrackPointPackets = 2, problem = TrackingProblem.TokenRejected)
+        compose.onNodeWithText(text(R.string.tracking_token_rejected_title)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tracking_offline_title)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.tracking_token_rejected_open_settings)).performClick()
+        assertTrue(settingsOpened)
+    }
+
+    @Test
     fun `problems are explained on the home screen`() {
         status.value = TrackingStatus(problem = TrackingProblem.LocationPermissionMissing)
         compose.onNodeWithText(text(R.string.tracking_problem_location_permission)).assertIsDisplayed()

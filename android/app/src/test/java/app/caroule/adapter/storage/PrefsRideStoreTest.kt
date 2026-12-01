@@ -20,7 +20,7 @@ class PrefsRideStoreTest {
 
     @Test
     fun `the ride survives a new instance, until cleared`() {
-        val ride = ActiveRide("r1", "https://x/s/r1")
+        val ride = ActiveRide("r1", "https://x/s/r1", 42)
         PrefsRideStore(context).save(ride)
         assertEquals(ride, PrefsRideStore(context).load())
 

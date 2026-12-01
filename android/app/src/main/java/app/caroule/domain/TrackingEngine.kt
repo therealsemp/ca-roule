@@ -9,6 +9,7 @@ import app.caroule.domain.model.TrackingStatus.Phase
 import app.caroule.domain.port.TrackPointPacketQueue
 import app.caroule.domain.port.RideServer
 import app.caroule.domain.port.RideStore
+import app.caroule.domain.port.TokenRejectedException
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,20 +34,27 @@ class TrackingEngine(
     private val buffer = mutableListOf<TrackPoint>()
     private val _status = MutableStateFlow(TrackingStatus())
 
+    /** Set when the server refused the token: sending waits for new settings instead of retrying in a loop. */
+    @Volatile private var tokenRejected = false
+
     val status: StateFlow<TrackingStatus> = _status.asStateFlow()
 
     /** The ride in progress, if any. */
     val ride: ActiveRide? get() = store.load()
 
     /**
-     * Creates a ride on the server. Returns null if tracking is not idle, or if the server cannot be
-     * reached ([TrackingProblem.StartFailed]): no ride is started without the server.
+     * Creates a ride on the server. Returns null if tracking is not idle, if the server refuses the token
+     * ([TrackingProblem.TokenRejected]) or cannot be reached ([TrackingProblem.StartFailed]): no ride is
+     * started without the server.
      */
     suspend fun start(): ActiveRide? {
         if (!moveFrom(Phase.IDLE, to = Phase.STARTING)) return null
         return mutex.withLock {
             val ride = try {
-                server.createRide()
+                server.createRide().also { tokenRejected = false }
+            } catch (e: TokenRejectedException) {
+                _status.value = TrackingStatus(problem = TrackingProblem.TokenRejected)
+                return@withLock null
             } catch (e: IOException) {
                 _status.value = TrackingStatus(problem = TrackingProblem.StartFailed(e.message))
                 return@withLock null
@@ -54,7 +62,7 @@ class TrackingEngine(
             synchronized(buffer) { buffer.clear() }
             queue.clear()
             store.save(ride)
-            _status.value = TrackingStatus(phase = Phase.TRACKING, shareUrl = ride.shareUrl)
+            _status.value = TrackingStatus(phase = Phase.TRACKING, shareUrl = ride.shareUrl, startedAt = ride.startedAt)
             ride
         }
     }
@@ -62,7 +70,9 @@ class TrackingEngine(
     /** Picks up the ride in progress after the app process was restarted. Returns null if there is none. */
     fun resume(): ActiveRide? {
         val ride = store.load() ?: return null
-        _status.update { it.copy(phase = Phase.TRACKING, shareUrl = ride.shareUrl, pendingTrackPointPackets = queue.size()) }
+        _status.update {
+            it.copy(phase = Phase.TRACKING, shareUrl = ride.shareUrl, startedAt = ride.startedAt, pendingTrackPointPackets = queue.size())
+        }
         return ride
     }
 
@@ -77,15 +87,28 @@ class TrackingEngine(
         _status.update { it.copy(problem = problem) }
     }
 
-    /** Moves the buffered points into a new queued packet, then sends everything queued. */
+    /** The server settings were changed: if the token had been refused, sending resumes at the next tick. */
+    fun settingsChanged() {
+        tokenRejected = false
+        _status.update { if (it.problem == TrackingProblem.TokenRejected) it.copy(problem = null) else it }
+    }
+
+    /**
+     * Moves the buffered points into a new queued packet, then sends everything queued, unless the token was
+     * refused: then the packets wait for [settingsChanged].
+     */
     suspend fun tick(): FlushResult = mutex.withLock {
         cutTrackPointPacket()
-        val result = flush()
+        val result = if (tokenRejected) FlushResult.Failed(TokenRejectedException("Token refused")) else flush()
+        if (result is FlushResult.Failed && result.error is TokenRejectedException) tokenRejected = true
         _status.update {
-            when (result) {
-                FlushResult.Done -> it.copy(pendingTrackPointPackets = 0, lastSentAt = clock(), problem = null)
-                is FlushResult.Failed ->
-                    it.copy(pendingTrackPointPackets = queue.size(), problem = TrackingProblem.SendFailed(result.error.message))
+            when {
+                result == FlushResult.Done -> it.copy(pendingTrackPointPackets = 0, lastSentAt = clock(), problem = null)
+                tokenRejected -> it.copy(pendingTrackPointPackets = queue.size(), problem = TrackingProblem.TokenRejected)
+                else -> it.copy(
+                    pendingTrackPointPackets = queue.size(),
+                    problem = TrackingProblem.SendFailed((result as FlushResult.Failed).error.message),
+                )
             }
         }
         result
@@ -111,6 +134,7 @@ class TrackingEngine(
             synchronized(buffer) { buffer.clear() }
             queue.clear()
             store.clear()
+            tokenRejected = false
             val problem = (result as? FlushResult.Failed)?.let { TrackingProblem.StopFailed(it.error.message) }
             _status.update { TrackingStatus(shareUrl = it.shareUrl, problem = problem) }
             result

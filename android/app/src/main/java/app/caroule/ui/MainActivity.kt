@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
                         testConnection = { app.server(it).me() },
                         onSave = { settings, firstName ->
                             app.settings.save(settings, firstName)
+                            app.engine.settingsChanged()
                             editingSettings = false
                         },
                         onBack = if (initial != null) ({ editingSettings = false }) else null,
