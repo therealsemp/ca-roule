@@ -13,6 +13,8 @@ Three roles: the cyclist (one of the two users), the follower (who follows the r
 - [US10 — Forgotten or interrupted ride](10-forgotten-or-interrupted-ride.md)
 - [US17 — First position sent at once](17-first-position-sent-at-once.md)
 - [US14 — Sign in with Google](14-sign-in-with-google.md)
+- [US18 — Install the app from the website](18-install-the-app-from-the-website.md)
+- [US19 — Update the app](19-update-the-app.md)
 
 ## Follower
 

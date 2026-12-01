@@ -45,5 +45,11 @@ Questions set aside while building the first simple version of the server. To be
 - [ ] The app is in French only (like the tracking page). An English version would only need `values-en/strings.xml`.
 - [ ] Distance, duration and speed shown in the app restart from zero if Android restarts the app during a ride (the server still has every point).
 - [ ] minSdk 29 (Android 10): fine for both phones?
-- [ ] Only debug APKs for now: release signing and distribution (side-loading) to decide.
+- [ ] Only debug APKs for now: release signing and distribution from the website (US18, US19). Alternative: Play
+  Store closed testing (up to 100 invited testers, automatic updates, no warning; one-time 25 $ fee).
+- [ ] Google developer verification: Android is rolling out a requirement that apps installed outside the store
+  come from a verified developer (wider rollout announced for 2027; a free "limited distribution" account exists
+  for small groups). Check before US18.
+- [ ] Before US14: an invitation link from the admin script (`https://…/connect#<token>`) that opens the app and
+  stores the token, for zero configuration without Google?
 - [ ] Testing against a local server from the phone is awkward with WSL: deploy the Worker to Cloudflare first?
