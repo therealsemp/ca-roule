@@ -34,9 +34,16 @@ class RideStatsTest {
     }
 
     @Test
-    fun `ignores impossible jumps and points going back in time`() {
-        val s = stats(point(60_000, 45.00), point(61_000, 45.10), point(30_000, 45.00), point(120_000, 45.01))
+    fun `ignores points going back in time`() {
+        val s = stats(point(60_000, 45.00), point(60_000, 45.10), point(30_000, 45.00), point(120_000, 45.01))
         assertEquals(1112.0, s.distanceM, 2.0)
         assertEquals(60_000, s.durationMs)
+    }
+
+    @Test
+    fun `keeps fast points`() {
+        // 0.1° in one minute is about 667 km/h.
+        val s = stats(point(0, 45.00), point(60_000, 45.10))
+        assertEquals(11_120.0, s.distanceM, 20.0)
     }
 }

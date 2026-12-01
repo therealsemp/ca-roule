@@ -7,7 +7,7 @@ import kotlin.math.sqrt
 
 /**
  * Distance, duration and average speed of the ride so far, built point by point. Same rules as the
- * tracking page (`server/public/stats.js`): inaccurate points and impossible jumps are ignored.
+ * tracking page (`server/public/stats.js`): inaccurate points and points not later than the previous one are ignored.
  */
 data class RideStats(
     val distanceM: Double = 0.0,
@@ -24,19 +24,13 @@ data class RideStats(
     fun add(point: TrackPoint): RideStats {
         if (point.acc != null && point.acc > MAX_ACCURACY_M) return this
         val previous = lastKept ?: return copy(firstT = point.t, lastT = point.t, lastKept = point)
-        val hours = (point.t - previous.t) / 3_600_000.0
-        if (hours <= 0) return this
-        val meters = haversine(previous, point)
-        if (meters / 1000 / hours > MAX_SPEED_KMH) return this
-        return copy(distanceM = distanceM + meters, lastT = point.t, lastKept = point)
+        if (point.t <= previous.t) return this
+        return copy(distanceM = distanceM + haversine(previous, point), lastT = point.t, lastKept = point)
     }
 
     companion object {
         /** Points less accurate than this are ignored. */
         const val MAX_ACCURACY_M = 30.0
-
-        /** A jump faster than this from the previous kept point is treated as a GPS glitch. */
-        const val MAX_SPEED_KMH = 80.0
 
         private const val EARTH_RADIUS_M = 6_371_000.0
 

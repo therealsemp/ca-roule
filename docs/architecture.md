@@ -60,7 +60,7 @@ Reference: [api.md](api.md).
 
 - **Where**: in JavaScript on the tracking page, from the raw points received. The server computes nothing.
 - **Start**: timestamp of the first point.
-- **Distance**: sum of haversine distances between consecutive points, ignoring points with accuracy worse than 30 m and jumps implying more than 80 km/h.
+- **Distance**: sum of haversine distances between consecutive points, ignoring points with accuracy worse than 30 m; no speed filter.
 - **Average speed**: distance divided by elapsed time; optionally, over moving time only (above 3 km/h).
 - **Latest news**: time of the last point, with a visible alert after 5 min without a new packet.
 - Thresholds are starting values, to be tuned on real rides. 7,200 points are computed instantly in a browser.

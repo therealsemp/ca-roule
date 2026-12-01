@@ -19,7 +19,8 @@ Questions set aside while building the first simple version of the server. To be
 ## Tracking page
 
 - [ ] Average speed is over total time (including stops). Add the moving average?
-- [ ] Filtering thresholds (accuracy > 30 m, jumps > 80 km/h) to tune on real rides.
+- [ ] Accuracy threshold (> 30 m) to tune on real rides.
+- [ ] Aberrant GPS jumps (a point far off, then back): no filter for now, handle it if real rides show some.
 - [ ] Leaflet is loaded from unpkg.com and the Manrope font from Google Fonts. Self-host them?
 - [ ] The map follows the cyclist on each refresh, even if the follower has moved/zoomed the map.
 

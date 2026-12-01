@@ -23,9 +23,9 @@ describe("filterPoints", () => {
     expect(filterPoints([p(0, 45, null), p(1, 45.001, null)])).toHaveLength(2);
   });
 
-  it("drops jumps faster than 80 km/h", () => {
+  it("keeps fast points (no speed filter)", () => {
     // 0.1° in one minute is about 667 km/h.
-    expect(filterPoints([p(0, 45), p(1, 45.1), p(2, 45.004)])).toEqual([p(0, 45), p(2, 45.004)]);
+    expect(filterPoints([p(0, 45), p(1, 45.1), p(2, 45.2)])).toHaveLength(3);
   });
 
   it("drops points with the same or an earlier timestamp", () => {

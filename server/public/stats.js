@@ -3,8 +3,6 @@
 
 /** Points less accurate than this are ignored. */
 export const MAX_ACCURACY_M = 30;
-/** A jump faster than this from the previous kept point is treated as a GPS glitch. */
-export const MAX_SPEED_KMH = 80;
 
 const EARTH_RADIUS_M = 6_371_000;
 
@@ -17,16 +15,14 @@ export function haversine(a, b) {
   return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(h));
 }
 
-/** Keeps points that are accurate enough and do not imply an impossible speed. */
+/** Keeps points that are accurate enough and later than the previous kept point. */
 export function filterPoints(points) {
   const kept = [];
   for (const p of points) {
     if (p.acc !== null && p.acc > MAX_ACCURACY_M) continue;
     const prev = kept.at(-1);
     if (prev) {
-      const hours = (p.t - prev.t) / 3_600_000;
-      if (hours <= 0) continue;
-      if (haversine(prev, p) / 1000 / hours > MAX_SPEED_KMH) continue;
+      if (p.t <= prev.t) continue;
     }
     kept.push(p);
   }
