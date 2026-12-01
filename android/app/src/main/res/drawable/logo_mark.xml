@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The heart GPS trace (docs/design/icon-mark.svg), without background; colours follow light/dark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="80dp"
+    android:height="80dp"
+    android:viewportWidth="80"
+    android:viewportHeight="80">
+    <group android:translateX="-10" android:translateY="-12">
+        <path android:pathData="M65.15,64.18 a3.5,3.5 0 1,0 7.0,0 a3.5,3.5 0 1,0 -7.0,0" android:fillColor="@color/logo_trace" android:fillAlpha="0.5" />
+        <path android:pathData="M57.04,71.60 a3.5,3.5 0 1,0 7.0,0 a3.5,3.5 0 1,0 -7.0,0" android:fillColor="@color/logo_trace" android:fillAlpha="0.5" />
+        <path android:pathData="M50,80 C40,73 17,58 17,38 C17,27 25,19 35,19 C42,19 47,23 50,29 C53,23 58,19 65,19 C75,19 83,27 83,38 C83,45 80,51 76,56" android:strokeColor="@color/logo_trace" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M43.50,80.00 a6.5,6.5 0 1,0 13.0,0 a6.5,6.5 0 1,0 -13.0,0" android:fillColor="@color/logo_start_fill" android:strokeColor="@color/logo_dot_stroke" android:strokeWidth="3" />
+        <path android:pathData="M65.00,56.00 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0" android:fillColor="@color/logo_trace" android:fillAlpha="0.25" />
+        <path android:pathData="M69.50,56.00 a6.5,6.5 0 1,0 13.0,0 a6.5,6.5 0 1,0 -13.0,0" android:fillColor="@color/logo_trace" android:strokeColor="@color/logo_dot_stroke" android:strokeWidth="3" />
+    </group>
+</vector>

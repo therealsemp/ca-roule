@@ -4,19 +4,25 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import app.caroule.R
 import app.caroule.domain.model.ServerSettings
 import app.caroule.domain.model.User
+import app.caroule.ui.theme.CaRouleTheme
 import java.io.IOException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+// A phone-sized screen (Robolectric's default is tiny and would push the buttons off screen).
+@Config(qualifiers = "w411dp-h891dp")
 @RunWith(RobolectricTestRunner::class)
 class SettingsScreenTest {
     @get:Rule
@@ -24,16 +30,20 @@ class SettingsScreenTest {
 
     private var saved: ServerSettings? = null
     private var tested: ServerSettings? = null
+    private var wentBack = false
 
     private fun text(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
 
     private fun show(initial: ServerSettings? = null, testConnection: suspend (ServerSettings) -> User) {
         compose.setContent {
-            SettingsScreen(
-                initial = initial,
-                testConnection = { tested = it; testConnection(it) },
-                onSave = { saved = it },
-            )
+            CaRouleTheme {
+                SettingsScreen(
+                    initial = initial,
+                    testConnection = { tested = it; testConnection(it) },
+                    onSave = { saved = it },
+                    onBack = if (initial != null) ({ wentBack = true }) else null,
+                )
+            }
         }
     }
 
@@ -76,5 +86,13 @@ class SettingsScreenTest {
         show(initial = ServerSettings("https://caroule.test", "secret")) { error("not called") }
         compose.onNodeWithText("https://caroule.test").assertExists()
         compose.onNodeWithText(text(R.string.settings_save)).assertIsEnabled()
+        compose.onNodeWithContentDescription(text(R.string.settings_back)).performClick()
+        assertTrue(wentBack)
+    }
+
+    @Test
+    fun `no way back before the app is configured`() {
+        show { error("not called") }
+        compose.onNodeWithContentDescription(text(R.string.settings_back)).assertDoesNotExist()
     }
 }

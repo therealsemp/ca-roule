@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Brand colours (docs/design, server/public/track.css). Dark variants in values-night/colors.xml. -->
 <resources>
     <color name="ic_launcher_background">#292735</color>
+    <color name="window_background">#F2F1F7</color>
+    <color name="splash_background">#16141F</color>
+    <!-- Logo mark (drawable/logo_mark.xml) -->
+    <color name="logo_trace">#7557DC</color>
+    <color name="logo_start_fill">#292735</color>
+    <color name="logo_dot_stroke">#FFFFFF</color>
 </resources>

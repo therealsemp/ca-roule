@@ -1,6 +1,7 @@
 package app.caroule.domain
 
 import app.caroule.domain.model.ActiveRide
+import app.caroule.domain.model.RideStats
 import app.caroule.domain.model.TrackPointPacket
 import app.caroule.domain.model.TrackPoint
 import app.caroule.domain.model.TrackingProblem
@@ -52,7 +53,14 @@ class TrackingEngineTest {
         now = 5_000
         engine.tick()
         assertEquals(
-            TrackingStatus(Phase.TRACKING, "https://x/s/r1", pointsSinceStart = 2, lastSentAt = 5_000),
+            TrackingStatus(
+                Phase.TRACKING,
+                "https://x/s/r1",
+                pointsSinceStart = 2,
+                lastPointAt = 2,
+                stats = RideStats().add(point(1)).add(point(2)),
+                lastSentAt = 5_000,
+            ),
             engine.status.value,
         )
     }

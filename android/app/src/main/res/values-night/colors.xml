@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="window_background">#16141F</color>
+    <color name="logo_trace">#9277F0</color>
+    <color name="logo_start_fill">#FFFFFF</color>
+    <color name="logo_dot_stroke">#16141F</color>
+</resources>

@@ -68,7 +68,9 @@ class TrackingEngine(
 
     fun addPoint(point: TrackPoint) {
         synchronized(buffer) { buffer.add(point) }
-        _status.update { it.copy(pointsSinceStart = it.pointsSinceStart + 1) }
+        _status.update {
+            it.copy(pointsSinceStart = it.pointsSinceStart + 1, lastPointAt = point.t, stats = it.stats.add(point))
+        }
     }
 
     fun report(problem: TrackingProblem) {

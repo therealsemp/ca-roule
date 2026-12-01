@@ -5,6 +5,9 @@ data class TrackingStatus(
     val phase: Phase = Phase.IDLE,
     val shareUrl: String? = null,
     val pointsSinceStart: Int = 0,
+    /** Time of the last GPS fix received, accurate or not: tells whether the GPS is working. */
+    val lastPointAt: Long? = null,
+    val stats: RideStats = RideStats(),
     val pendingTrackPointPackets: Int = 0,
     val lastSentAt: Long? = null,
     val problem: TrackingProblem? = null,

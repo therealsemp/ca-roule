@@ -41,7 +41,8 @@ Questions set aside while building the first simple version of the server. To be
 - [ ] Battery optimisation / Doze may delay uploads with the screen off. Ask to exempt the app from battery optimisation? To check on a real 5-hour ride (US2).
 - [ ] GPS: one point every 3 s, high accuracy. Battery impact over a long ride?
 - [ ] The ride cannot be cancelled while it is starting (button hidden until the server answers).
-- [ ] UI and share message are in English; French for the user and followers?
+- [ ] The app is in French only (like the tracking page). An English version would only need `values-en/strings.xml`.
+- [ ] Distance, duration and speed shown in the app restart from zero if Android restarts the app during a ride (the server still has every point).
 - [ ] minSdk 29 (Android 10): fine for both phones?
 - [ ] Only debug APKs for now: release signing and distribution (side-loading) to decide.
 - [ ] Testing against a local server from the phone is awkward with WSL: deploy the Worker to Cloudflare first?

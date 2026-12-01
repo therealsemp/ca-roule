@@ -7,26 +7,64 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.caroule.R
@@ -34,11 +72,14 @@ import app.caroule.adapter.android.TrackingService
 import app.caroule.domain.model.TrackingProblem
 import app.caroule.domain.model.TrackingStatus
 import app.caroule.domain.model.TrackingStatus.Phase
-import java.text.DateFormat
+import app.caroule.ui.theme.brand
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
-import java.util.Date
 
-/** Start/stop the ride (US1, US3) and share the tracking link (US5). */
+/** Without a fix for longer than this, the GPS indicator turns yellow. */
+private const val GPS_STALE_MS = 15_000L
+
+/** Home screen (start the ride, US1) and ride screen (status, figures, stop and share, US3 and US5). */
 @Composable
 fun TrackingScreen(
     status: StateFlow<TrackingStatus>,
@@ -58,61 +99,343 @@ fun TrackingScreen(
         else onPermissionDenied()
     }
 
-    Column(
-        modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    when (status.phase) {
+        Phase.IDLE, Phase.STARTING -> HomeContent(
+            status = status,
+            onStart = {
+                if (hasLocationPermission(context)) TrackingService.start(context)
+                else requestPermissions.launch(permissions.toTypedArray())
+            },
+            onEditSettings = onEditSettings,
+            modifier = modifier,
+        )
+        Phase.TRACKING, Phase.STOPPING -> RideContent(
+            status = status,
+            onStop = { TrackingService.stop(context) },
+            onShare = { url -> shareLink(context, url) },
+            modifier = modifier,
+        )
+    }
+}
+
+// --- Home ------------------------------------------------------------------------------------
+
+@Composable
+private fun HomeContent(status: TrackingStatus, onStart: () -> Unit, onEditSettings: () -> Unit, modifier: Modifier) {
+    val starting = status.phase == Phase.STARTING
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(0.45f to brand.background, 1f to brand.backgroundGlow)),
     ) {
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
+        Hills(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(220.dp))
 
-        when (status.phase) {
-            Phase.IDLE -> Button(
-                onClick = {
-                    if (hasLocationPermission(context)) TrackingService.start(context)
-                    else requestPermissions.launch(permissions.toTypedArray())
-                },
-                modifier = Modifier.fillMaxWidth().height(96.dp),
-            ) { Text(stringResource(R.string.tracking_start), style = MaterialTheme.typography.headlineSmall) }
-
-            Phase.STARTING -> Text(stringResource(R.string.tracking_starting))
-
-            Phase.TRACKING -> Button(
-                onClick = { TrackingService.stop(context) },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth().height(96.dp),
-            ) { Text(stringResource(R.string.tracking_stop), style = MaterialTheme.typography.headlineSmall) }
-
-            Phase.STOPPING -> Text(stringResource(R.string.tracking_stopping))
-        }
-
-        if (status.phase == Phase.TRACKING) {
-            Text(pluralStringResource(R.plurals.tracking_points_recorded, status.pointsSinceStart, status.pointsSinceStart))
-            if (status.pendingTrackPointPackets > 0) {
-                Text(pluralStringResource(R.plurals.tracking_track_point_packets_waiting, status.pendingTrackPointPackets, status.pendingTrackPointPackets))
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                IconButton(onClick = onEditSettings, enabled = !starting) {
+                    Icon(
+                        painterResource(R.drawable.ic_settings),
+                        contentDescription = stringResource(R.string.tracking_settings_button),
+                        tint = brand.muted,
+                    )
+                }
             }
-            status.lastSentAt?.let { Text(stringResource(R.string.tracking_last_sent_at, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)))) }
-        }
+            Spacer(Modifier.weight(1f))
+            Image(painterResource(R.drawable.logo_mark), contentDescription = null, modifier = Modifier.size(132.dp))
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.tracking_home_brand), style = MaterialTheme.typography.displayLarge, color = brand.text)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.tracking_home_tagline),
+                style = MaterialTheme.typography.titleMedium,
+                color = brand.violetText,
+            )
+            Spacer(Modifier.weight(1f))
 
-        status.problem?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
-
-        status.shareUrl?.takeIf { status.phase != Phase.IDLE }?.let { url ->
-            OutlinedButton(onClick = { shareLink(context, url) }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.tracking_share_link))
+            status.problem?.let { ProblemCard(it) }
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = onStart,
+                enabled = !starting,
+                shape = RoundedCornerShape(30.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = brand.violet,
+                    disabledContainerColor = brand.violet.copy(alpha = 0.6f),
+                    disabledContentColor = Color.White,
+                ),
+                modifier = Modifier.fillMaxWidth().height(60.dp),
+            ) {
+                if (starting) {
+                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(12.dp))
+                }
+                Text(
+                    stringResource(if (starting) R.string.tracking_starting else R.string.tracking_start),
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
-        }
-
-        if (status.phase == Phase.IDLE) {
-            TextButton(onClick = onEditSettings) { Text(stringResource(R.string.tracking_settings_button)) }
+            Spacer(Modifier.height(120.dp))
         }
     }
 }
 
+/** Two hills and a cyclist at the bottom of the home screen. */
 @Composable
-private fun TrackingProblem.text(): String = when (this) {
-    is TrackingProblem.StartFailed -> stringResource(R.string.tracking_problem_start_failed, cause.orEmpty())
-    is TrackingProblem.SendFailed -> stringResource(R.string.tracking_problem_send_failed, cause.orEmpty())
-    is TrackingProblem.StopFailed -> stringResource(R.string.tracking_problem_stop_failed, cause.orEmpty())
-    TrackingProblem.LocationPermissionMissing -> stringResource(R.string.tracking_problem_location_permission)
+private fun Hills(modifier: Modifier) {
+    val back = brand.violet.copy(alpha = if (brand.isDark) 0.45f else 0.22f)
+    val front = if (brand.isDark) Color(0xFF0E0C16) else brand.violetSoft
+    Box(modifier) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            drawPath(
+                Path().apply {
+                    moveTo(0f, h * 0.45f)
+                    cubicTo(w * 0.25f, h * 0.15f, w * 0.45f, h * 0.55f, w * 0.7f, h * 0.3f)
+                    cubicTo(w * 0.85f, h * 0.15f, w * 0.95f, h * 0.25f, w, h * 0.35f)
+                    lineTo(w, h); lineTo(0f, h); close()
+                },
+                back,
+            )
+            drawPath(
+                Path().apply {
+                    moveTo(0f, h * 0.8f)
+                    cubicTo(w * 0.3f, h * 0.55f, w * 0.55f, h * 0.5f, w * 0.75f, h * 0.62f)
+                    cubicTo(w * 0.9f, h * 0.7f, w * 0.95f, h * 0.75f, w, h * 0.78f)
+                    lineTo(w, h); lineTo(0f, h); close()
+                },
+                front,
+            )
+        }
+        Icon(
+            painterResource(R.drawable.ic_bike),
+            contentDescription = null,
+            tint = brand.text,
+            // On the ridge of the front hill.
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 72.dp, bottom = 66.dp).size(56.dp),
+        )
+    }
+}
+
+// --- Ride in progress ------------------------------------------------------------------------
+
+@Composable
+private fun RideContent(status: TrackingStatus, onStop: () -> Unit, onShare: (String) -> Unit, modifier: Modifier) {
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(1_000)
+            value = System.currentTimeMillis()
+        }
+    }
+    val stopping = status.phase == Phase.STOPPING
+
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(0f to brand.background, 1f to brand.backgroundGlow))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(brand.green))
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(R.string.tracking_active), color = brand.green, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.weight(1f))
+            val gpsOk = status.lastPointAt != null && now - status.lastPointAt < GPS_STALE_MS
+            val gpsColor = if (gpsOk) brand.text else brand.yellow
+            Icon(painterResource(R.drawable.ic_signal), contentDescription = null, tint = gpsColor, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.tracking_gps), color = gpsColor, style = MaterialTheme.typography.titleMedium)
+        }
+
+        Spacer(Modifier.weight(1f))
+        PulseRing(Modifier.size(240.dp))
+        Spacer(Modifier.height(28.dp))
+        StatusPill(status, now)
+        Spacer(Modifier.weight(1f))
+
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            Stat(R.drawable.ic_pin, formatDistance(status.stats.distanceM), stringResource(R.string.tracking_stat_distance), Modifier.weight(1f))
+            VerticalDivider()
+            Stat(R.drawable.ic_clock, formatDuration(status.stats.durationMs), stringResource(R.string.tracking_stat_duration), Modifier.weight(1f))
+            VerticalDivider()
+            Stat(R.drawable.ic_gauge, formatSpeed(status.stats.avgSpeedKmh), stringResource(R.string.tracking_stat_speed), Modifier.weight(1f))
+        }
+
+        Spacer(Modifier.weight(1f))
+        status.shareUrl?.let { url ->
+            OutlinedButton(
+                onClick = { onShare(url) },
+                shape = RoundedCornerShape(30.dp),
+                border = BorderStroke(1.dp, brand.border),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_share), contentDescription = null, tint = brand.violetText, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(stringResource(R.string.tracking_share_link), color = brand.violetText, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = onStop,
+            enabled = !stopping,
+            shape = RoundedCornerShape(30.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = brand.surface,
+                contentColor = brand.text,
+                disabledContainerColor = brand.surface,
+                disabledContentColor = brand.muted,
+            ),
+            modifier = Modifier.fillMaxWidth().height(60.dp).border(1.dp, brand.border, RoundedCornerShape(30.dp)),
+        ) {
+            if (stopping) {
+                CircularProgressIndicator(color = brand.muted, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+            } else {
+                Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                stringResource(if (stopping) R.string.tracking_stopping else R.string.tracking_stop),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}
+
+/** The ring of the mockup: a slowly turning violet arc around the bike. */
+@Composable
+private fun PulseRing(modifier: Modifier) {
+    val rotation by rememberInfiniteTransition(label = "ring").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(4_000, easing = LinearEasing), RepeatMode.Restart),
+        label = "rotation",
+    )
+    val violet = brand.violet
+    val border = brand.border
+    val surface = brand.surface
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val r = size.minDimension / 2
+            drawCircle(border, radius = r, style = Stroke(1.dp.toPx()))
+            drawCircle(surface, radius = r * 0.62f)
+            drawCircle(violet.copy(alpha = 0.18f), radius = r * 0.8f, style = Stroke(4.dp.toPx()))
+        }
+        Canvas(Modifier.fillMaxSize().rotate(rotation)) {
+            val r = size.minDimension / 2 * 0.8f
+            val c = Offset(size.width / 2, size.height / 2)
+            drawArc(
+                brush = Brush.sweepGradient(listOf(violet.copy(alpha = 0f), violet), center = c),
+                startAngle = 0f,
+                sweepAngle = 300f,
+                useCenter = false,
+                topLeft = Offset(c.x - r, c.y - r),
+                size = Size(2 * r, 2 * r),
+                style = Stroke(4.dp.toPx(), cap = StrokeCap.Round),
+            )
+        }
+        Icon(painterResource(R.drawable.ic_bike), contentDescription = null, tint = violet, modifier = Modifier.size(64.dp))
+    }
+}
+
+/** The pill under the ring: last send, waiting for the network, or a problem. */
+@Composable
+private fun StatusPill(status: TrackingStatus, now: Long) {
+    val problem = status.problem
+    val pending = status.pendingTrackPointPackets
+    val (icon, tone) = when {
+        status.phase == Phase.STOPPING -> R.drawable.ic_hourglass to Tone.Neutral
+        problem == TrackingProblem.LocationPermissionMissing -> R.drawable.ic_alert to Tone.Error
+        pending > 0 -> R.drawable.ic_alert to Tone.Warning
+        status.lastSentAt != null -> R.drawable.ic_check to Tone.Ok
+        else -> R.drawable.ic_hourglass to Tone.Neutral
+    }
+    val title = when {
+        status.phase == Phase.STOPPING -> stringResource(R.string.tracking_stopping)
+        problem == TrackingProblem.LocationPermissionMissing -> stringResource(R.string.tracking_problem_location_permission)
+        pending > 0 -> stringResource(R.string.tracking_offline_title)
+        status.lastSentAt != null -> stringResource(R.string.tracking_sent_title)
+        else -> stringResource(R.string.tracking_waiting_title)
+    }
+    val text = when {
+        status.phase == Phase.STOPPING || problem == TrackingProblem.LocationPermissionMissing -> null
+        pending > 0 -> pluralStringResource(R.plurals.tracking_track_point_packets_waiting, pending, pending)
+        status.lastSentAt != null -> formatAge(now - status.lastSentAt)
+        else -> stringResource(R.string.tracking_waiting_text)
+    }
+    val (accent, soft) = when (tone) {
+        Tone.Ok -> brand.green to brand.greenSoft
+        Tone.Warning -> brand.yellow to brand.yellowSoft
+        Tone.Error -> brand.red to brand.redSoft
+        Tone.Neutral -> brand.violetText to brand.violetSoft
+    }
+
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(32.dp))
+            .background(brand.surface)
+            .border(1.dp, brand.border, RoundedCornerShape(32.dp))
+            .padding(start = 12.dp, end = 24.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp).clip(CircleShape).background(if (tone == Tone.Ok) accent else soft), contentAlignment = Alignment.Center) {
+            Icon(
+                painterResource(icon),
+                contentDescription = null,
+                tint = if (tone == Tone.Ok) Color.White else accent,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Text(title, color = brand.text, style = MaterialTheme.typography.titleMedium)
+            text?.let { Text(it, color = brand.muted, style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+}
+
+private enum class Tone { Ok, Warning, Error, Neutral }
+
+@Composable
+private fun Stat(icon: Int, value: String, label: String, modifier: Modifier) {
+    Column(modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(painterResource(icon), contentDescription = null, tint = brand.violet, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.height(10.dp))
+        Text(value, color = brand.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(2.dp))
+        Text(label, color = brand.muted, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun VerticalDivider(height: Dp = 56.dp) {
+    Box(Modifier.width(1.dp).height(height).background(brand.border))
+}
+
+// --- Problems on the home screen ---------------------------------------------------------------
+
+@Composable
+private fun ProblemCard(problem: TrackingProblem) {
+    val text = when (problem) {
+        is TrackingProblem.StartFailed -> stringResource(R.string.tracking_problem_start_failed, problem.cause.orEmpty())
+        is TrackingProblem.StopFailed -> stringResource(R.string.tracking_problem_stop_failed, problem.cause.orEmpty())
+        TrackingProblem.LocationPermissionMissing -> stringResource(R.string.tracking_problem_location_permission)
+        // Sending problems belong to a ride in progress; once back home they no longer matter.
+        is TrackingProblem.SendFailed -> return
+    }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(brand.redSoft).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = brand.red, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(text, color = brand.text, style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 private fun hasLocationPermission(context: Context) =
