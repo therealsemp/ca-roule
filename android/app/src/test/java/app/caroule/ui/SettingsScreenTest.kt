@@ -1,0 +1,80 @@
+package app.caroule.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import app.caroule.R
+import app.caroule.domain.model.ServerSettings
+import app.caroule.domain.model.User
+import java.io.IOException
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class SettingsScreenTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private var saved: ServerSettings? = null
+    private var tested: ServerSettings? = null
+
+    private fun text(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
+
+    private fun show(initial: ServerSettings? = null, testConnection: suspend (ServerSettings) -> User) {
+        compose.setContent {
+            SettingsScreen(
+                initial = initial,
+                testConnection = { tested = it; testConnection(it) },
+                onSave = { saved = it },
+            )
+        }
+    }
+
+    private fun fill(url: String, token: String) {
+        compose.onNodeWithText(text(R.string.settings_server_url)).performTextReplacement(url)
+        compose.onNodeWithText(text(R.string.settings_token)).performTextReplacement(token)
+    }
+
+    @Test
+    fun `save is disabled until the URL and the token are filled, then saves them trimmed`() {
+        show { error("not called") }
+        compose.onNodeWithText(text(R.string.settings_save)).assertIsNotEnabled()
+
+        fill(" http://10.0.2.2:8787 ", " secret ")
+        compose.onNodeWithText(text(R.string.settings_save)).assertIsEnabled().performClick()
+        assertEquals(ServerSettings("http://10.0.2.2:8787", "secret"), saved)
+    }
+
+    @Test
+    fun `test connection greets the user`() {
+        show { User(1, "julien@example.com", "Julien") }
+        fill("https://caroule.test", "secret")
+        compose.onNodeWithText(text(R.string.settings_test)).performClick()
+
+        compose.onNodeWithText(text(R.string.settings_connected_as, "Julien")).assertExists()
+        assertEquals(ServerSettings("https://caroule.test", "secret"), tested)
+    }
+
+    @Test
+    fun `test connection shows why it failed`() {
+        show { throw IOException("HTTP 401: unauthorized") }
+        fill("https://caroule.test", "wrong")
+        compose.onNodeWithText(text(R.string.settings_test)).performClick()
+
+        compose.onNodeWithText(text(R.string.settings_connection_failed, "HTTP 401: unauthorized")).assertExists()
+    }
+
+    @Test
+    fun `existing settings are shown for editing`() {
+        show(initial = ServerSettings("https://caroule.test", "secret")) { error("not called") }
+        compose.onNodeWithText("https://caroule.test").assertExists()
+        compose.onNodeWithText(text(R.string.settings_save)).assertIsEnabled()
+    }
+}

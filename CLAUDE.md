@@ -10,6 +10,9 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
 - Build the simplest version first. Questions and doubts go to `docs/open-questions.md` instead of being solved upfront.
 - Docs, code, comments and commit messages are in English.
 - One user story per file in `docs/stories/`; `docs/api.md` is the single reference for the API contract — update it with any API change.
+- API contract between server and app: no shared schema or generated code. Any change to a route or a JSON format
+  updates, in the same commit, `docs/api.md`, the server API tests (`server/test/api.test.ts`) and the app's
+  `HttpRideServerTest`, both asserting the exact JSON.
 
 ## Server (`server/`)
 

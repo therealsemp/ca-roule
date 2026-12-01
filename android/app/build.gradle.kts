@@ -30,6 +30,10 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Robolectric tests (adapters, service, Compose screens) need the app resources.
+        unitTests.isIncludeAndroidResources = true
+        // Robolectric loads a native library; allow it explicitly (silences a JDK warning).
+        unitTests.all { it.jvmArgs("--enable-native-access=ALL-UNNAMED") }
     }
 }
 
@@ -42,6 +46,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     implementation(libs.play.services.location)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
@@ -50,4 +55,8 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 }

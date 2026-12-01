@@ -167,8 +167,8 @@ class TrackingService : Service() {
 
     companion object {
         private const val TAG = "TrackingService"
-        private const val ACTION_START = "app.caroule.START"
-        private const val ACTION_STOP = "app.caroule.STOP"
+        internal const val ACTION_START = "app.caroule.START"
+        internal const val ACTION_STOP = "app.caroule.STOP"
         private const val CHANNEL_ID = "tracking"
         private const val NOTIFICATION_ID = 1
 

@@ -1,0 +1,76 @@
+package app.caroule.adapter.android
+
+import android.content.Intent
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import app.caroule.CaRouleApp
+import app.caroule.R
+import app.caroule.adapter.storage.PrefsRideStore
+import app.caroule.domain.model.ActiveRide
+import app.caroule.domain.model.TrackingProblem
+import app.caroule.domain.model.TrackingStatus
+import app.caroule.domain.model.TrackingStatus.Phase
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+
+/** The service wiring on a simulated Android. GPS fixes themselves can only be checked on a real phone. */
+@RunWith(RobolectricTestRunner::class)
+class TrackingServiceTest {
+    private val app = ApplicationProvider.getApplicationContext<CaRouleApp>()
+
+    private fun startService(action: String?) =
+        Robolectric.buildService(TrackingService::class.java, Intent(app, TrackingService::class.java).setAction(action))
+            .create()
+            .startCommand(0, 1)
+
+    /** Runs the main looper until [condition] holds: the engine calls the server on a background thread. */
+    private fun idleUntil(condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!condition()) {
+            check(System.currentTimeMillis() < deadline) { "Timed out" }
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+    }
+
+    @Test
+    fun `start without settings reports the problem and stops the service`() {
+        val service = startService(TrackingService.ACTION_START)
+        idleUntil { app.engine.status.value.problem != null }
+
+        assertEquals(TrackingStatus(problem = TrackingProblem.StartFailed("The app is not configured")), app.engine.status.value)
+        assertTrue(shadowOf(service.get()).isStoppedBySelf)
+    }
+
+    @Test
+    fun `a system restart without a ride in progress stops the service at once`() {
+        val service = startService(action = null)
+        assertTrue(shadowOf(service.get()).isStoppedBySelf)
+    }
+
+    @Test
+    fun `a system restart resumes the ride in progress, in the foreground`() {
+        PrefsRideStore(app).save(ActiveRide("r1", "https://x/s/r1"))
+
+        val service = startService(action = null)
+
+        assertEquals(Phase.TRACKING, app.engine.status.value.phase)
+        assertFalse(shadowOf(service.get()).isStoppedBySelf)
+        val notification = shadowOf(service.get()).lastForegroundNotification
+        assertEquals(app.getString(R.string.notification_title), shadowOf(notification).contentTitle)
+        service.destroy()
+    }
+
+    @Test
+    fun `stop while idle does nothing`() {
+        val service = startService(TrackingService.ACTION_STOP)
+        assertEquals(TrackingStatus(), app.engine.status.value)
+        assertFalse(shadowOf(service.get()).isStoppedBySelf)
+    }
+}
