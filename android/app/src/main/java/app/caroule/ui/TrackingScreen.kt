@@ -200,50 +200,65 @@ private fun HomeContent(
     }
 }
 
-/** Hills against a violet glow, with a backlit cyclist on the front ridge, at the bottom of the home screen. */
+/**
+ * Bottom of the home screen: a light rising between two mountains, and a cyclist climbing the dark front slope
+ * in the middle, as a silhouette.
+ */
 @Composable
 private fun Hills(modifier: Modifier) {
     val dark = brand.isDark
-    val far = if (dark) Color(0xFF3A2D7A) else Color(0xFFDCD3FA)
-    val middle = if (dark) Color(0xFF231B47) else Color(0xFFC4B6F5)
-    val front = if (dark) Color(0xFF0E0C16) else Color(0xFF9F8AEC)
-    val rider = if (dark) Color(0xFF0E0C16) else brand.text
-    val light = Color(0xFF9277F0)
-    val glow = brand.violet.copy(alpha = if (dark) 0.55f else 0.35f)
+    val mountainTop = if (dark) Color(0xFF2E2560) else Color(0xFFCFC4F7)
+    val mountainBottom = if (dark) Color(0xFF17132E) else Color(0xFFB4A3F1)
+    val farRange = if (dark) Color(0xFF3A2F74).copy(alpha = 0.7f) else Color(0xFFDDD4FA)
+    val slope = if (dark) Color(0xFF0B0A12) else Color(0xFF8A72E4)
+    val rider = if (dark) Color(0xFF0B0A12) else brand.text
+    val core = if (dark) Color(0xFFD9CCFF) else Color.White
+    val violet = brand.violet
     val cyclist = painterResource(R.drawable.home_cyclist)
 
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        fun hill(startY: Float, vararg curves: Float) = Path().apply {
-            moveTo(0f, h * startY)
-            for (i in curves.indices step 6) {
-                cubicTo(w * curves[i], h * curves[i + 1], w * curves[i + 2], h * curves[i + 3], w * curves[i + 4], h * curves[i + 5])
-            }
-        }
         fun Path.closedAtBottom() = apply { lineTo(w, h); lineTo(0f, h); close() }
 
-        // The light comes from behind the hills, where the cyclist rides.
+        // Sharp ridges: straight segments between irregular peaks, a paler range behind for depth.
+        fun ridge(vararg xy: Float) = Path().apply {
+            moveTo(w * xy[0], h * xy[1])
+            for (i in 2 until xy.size step 2) lineTo(w * xy[i], h * xy[i + 1])
+        }.closedAtBottom()
+        drawPath(ridge(0f, 0.46f, 0.1f, 0.4f, 0.17f, 0.45f, 0.26f, 0.5f, 0.38f, 0.62f, 0.5f, 0.84f, 0.62f, 0.62f, 0.72f, 0.42f, 0.8f, 0.36f, 0.86f, 0.4f, 1f, 0.44f), farRange)
+        // The light source, low in the middle, between the mountains.
+        val light = Offset(w * 0.5f, h * 0.68f)
+        val reach = w * 0.62f
         drawCircle(
-            Brush.radialGradient(listOf(glow, Color.Transparent), center = Offset(w * 0.68f, h * 0.7f), radius = w * 0.75f),
-            radius = w * 0.75f,
-            center = Offset(w * 0.68f, h * 0.7f),
+            Brush.radialGradient(
+                0f to core.copy(alpha = 0.95f),
+                0.12f to violet.copy(alpha = 0.85f),
+                0.45f to violet.copy(alpha = 0.3f),
+                1f to Color.Transparent,
+                center = light,
+                radius = reach,
+            ),
+            radius = reach,
+            center = light,
         )
-        drawPath(hill(0.55f, 0.2f, 0.38f, 0.35f, 0.33f, 0.5f, 0.45f, 0.65f, 0.56f, 0.8f, 0.3f, 1f, 0.4f).closedAtBottom(), far)
-        drawPath(hill(0.72f, 0.2f, 0.56f, 0.4f, 0.68f, 0.55f, 0.64f, 0.75f, 0.58f, 0.9f, 0.68f, 1f, 0.66f).closedAtBottom(), middle)
-        // Front ridge, its crest at (0.68, 0.8) where the cyclist stands, lit along its edge.
-        val ridge = hill(0.97f, 0.3f, 0.94f, 0.48f, 0.82f, 0.68f, 0.8f, 0.85f, 0.785f, 0.95f, 0.83f, 1f, 0.86f)
-        drawPath(ridge, light.copy(alpha = 0.6f), style = Stroke(width = 1.5.dp.toPx()))
-        drawPath(ridge.closedAtBottom(), front)
 
-        val bike = Size(112.dp.toPx(), 84.dp.toPx())
-        val crest = Offset(w * 0.68f, h * 0.8f + 1.dp.toPx())
-        rotateDrawing(-6f, pivot = crest) {
-            // Drawn twice: a violet copy shifted up-left gives the rim of light of a backlit silhouette.
-            translate(crest.x - bike.width / 2 - 1.2.dp.toPx(), crest.y - bike.height - 1.2.dp.toPx()) {
-                with(cyclist) { draw(bike, colorFilter = ColorFilter.tint(light.copy(alpha = 0.8f))) }
-            }
-            translate(crest.x - bike.width / 2, crest.y - bike.height) {
+        val mountains = Brush.verticalGradient(listOf(mountainTop, mountainBottom), startY = h * 0.25f, endY = h)
+        drawPath(ridge(0f, 0.36f, 0.06f, 0.33f, 0.1f, 0.38f, 0.15f, 0.42f, 0.22f, 0.56f, 0.3f, 0.7f, 0.4f, 0.86f), mountains)
+        drawPath(ridge(0.58f, 0.86f, 0.68f, 0.62f, 0.75f, 0.45f, 0.8f, 0.36f, 0.85f, 0.26f, 0.9f, 0.3f, 0.94f, 0.27f, 1f, 0.33f), mountains)
+
+        // The front slope, a rounded climb that flattens to the right; the cyclist rides it in the middle.
+        val start = Offset(0f, h * 0.96f)
+        val control = Offset(w * 0.55f, h * 0.6f)
+        val end = Offset(w, h * 0.64f)
+        drawPath(Path().apply { moveTo(start.x, start.y); quadraticTo(control.x, control.y, end.x, end.y) }.closedAtBottom(), slope)
+        val t = 0.48f
+        val contact = start * ((1 - t) * (1 - t)) + control * (2 * (1 - t) * t) + end * (t * t)
+        val tangent = (control - start) * (1 - t) + (end - control) * t
+        val angle = Math.toDegrees(kotlin.math.atan2(tangent.y, tangent.x).toDouble()).toFloat()
+        val bike = Size(104.dp.toPx(), 89.dp.toPx())
+        rotateDrawing(angle, pivot = contact) {
+            translate(contact.x - bike.width / 2, contact.y - bike.height + 0.5.dp.toPx()) {
                 with(cyclist) { draw(bike, colorFilter = ColorFilter.tint(rider)) }
             }
         }

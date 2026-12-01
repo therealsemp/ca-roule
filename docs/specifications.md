@@ -35,5 +35,6 @@ decided.
 - Launcher icon: the heart, centred in the launcher's shape, with no border of its own.
 - Home screen title: "Ça roule," in the main text colour (white in dark mode), then the cyclist's first name
   and "?" in violet, a little smaller; "Ça roule ?" alone if the first name is unknown.
-- Home screen illustration: hills against a violet glow, with a backlit cyclist on the front ridge.
+- Home screen illustration: a light rising between two mountains, and a fine, realistic cyclist silhouette
+  climbing the front slope in the middle (as in the brand mockup), not a cartoon.
 - Tracking page map: the OpenStreetMap credits always stay visible.
