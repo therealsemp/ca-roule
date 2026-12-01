@@ -18,6 +18,8 @@ const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0
 // Base map: Stadia Maps "OSM Bright". No API key on localhost; once deployed, the site's domain
 // must be authorised in a (free) Stadia Maps account.
 const map = L.map("map").setView([46.6, 2.5], 5);
+// Drop Leaflet's own "Leaflet" link (optional). The map data credits below are required by their licences.
+map.attributionControl.setPrefix(false);
 L.tileLayer("https://tiles.stadiamaps.com/tiles/osm_bright/{z}/{x}/{y}{r}.png", {
   maxZoom: 20,
   attribution:
