@@ -39,3 +39,26 @@ export async function findRideWithCyclist(db: D1Database, id: string): Promise<(
 export async function endRide(db: D1Database, id: string, endedAt: number): Promise<void> {
   await db.prepare("UPDATE ride SET ended_at = ? WHERE id = ? AND ended_at IS NULL").bind(endedAt, id).run();
 }
+
+/**
+ * Ends the rides still in progress that started before `startedBefore`, at the time their last packet was
+ * received (their start if none). Returns how many were ended.
+ */
+export async function endRidesStartedBefore(db: D1Database, startedBefore: number): Promise<number> {
+  const { meta } = await db
+    .prepare(
+      `UPDATE ride
+       SET ended_at = COALESCE((SELECT MAX(received_at) FROM track_point_packet WHERE ride_id = ride.id), started_at)
+       WHERE ended_at IS NULL AND started_at < ?`,
+    )
+    .bind(startedBefore)
+    .run();
+  return meta.changes;
+}
+
+/** Deletes the rides that ended before `endedBefore`, their packets with them (ON DELETE CASCADE). Returns how many. */
+export async function deleteRidesEndedBefore(db: D1Database, endedBefore: number): Promise<number> {
+  // RETURNING rather than meta.changes, which also counts the packets deleted by the cascade.
+  const { results } = await db.prepare("DELETE FROM ride WHERE ended_at < ? RETURNING id").bind(endedBefore).all();
+  return results.length;
+}

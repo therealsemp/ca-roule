@@ -4,6 +4,12 @@
 /** A ride with no new point for longer than this is shown as "Pas de nouvelles". */
 export const STALE_AFTER_MS = 5 * 60_000;
 
+/**
+ * A ride with no new point for longer than this is shown as interrupted (US10): the phone is probably off or out
+ * of network. It becomes live again if points come back. The server ends rides still open 12 h after their start.
+ */
+export const INTERRUPTED_AFTER_MS = 2 * 60 * 60_000;
+
 // --- Formatting (French) ---------------------------------------------------------------------
 
 const number1 = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -39,11 +45,16 @@ export function ofName(name) {
  * @typedef {{ distanceM: number, avgSpeedKmh: number | null, firstT: number | null, lastT: number | null }} Stats
  */
 
-/** One of "ended", "waiting" (no point yet), "stale" (no news for a while), "live". */
+/**
+ * One of "ended", "waiting" (no point yet), "interrupted" (no news for hours), "stale" (no news for a while),
+ * "live".
+ */
 export function ridePhase(ride, stats, now) {
   if (ride.endedAt !== null) return "ended";
   if (stats.lastT === null) return "waiting";
-  return now - stats.lastT > STALE_AFTER_MS ? "stale" : "live";
+  const silence = now - stats.lastT;
+  if (silence > INTERRUPTED_AFTER_MS) return "interrupted";
+  return silence > STALE_AFTER_MS ? "stale" : "live";
 }
 
 /** The three figures of the stats card. */
@@ -67,11 +78,12 @@ export function describeRide(ride, stats, { now, connectionError = false, timeZo
   const phase = ridePhase(ride, stats, now);
   const startedAt = stats.firstT ?? ride.startedAt;
   const age = stats.lastT === null ? "" : formatAge(now - stats.lastT);
+  const titles = { ended: `Sortie ${ofName(name)} terminée`, interrupted: `Suivi ${ofName(name)} interrompu` };
 
   const view = {
     phase,
     avatar: name.charAt(0).toUpperCase(),
-    title: phase === "ended" ? `Sortie ${ofName(name)} terminée` : `${name} est en sortie`,
+    title: titles[phase] ?? `${name} est en sortie`,
     badge: null,
     subtitle: "",
     status: null,
@@ -111,6 +123,15 @@ export function describeRide(ride, stats, { now, connectionError = false, timeZo
         icon: "shield",
         title: "Le suivi fonctionne normalement.",
         text: "La dernière position a bien été reçue.",
+      };
+    } else if (phase === "interrupted") {
+      // Not "finished": the cyclist may still be riding, with the phone off or out of network.
+      view.badge = { kind: "stale", text: "Interrompu" };
+      view.status = {
+        kind: "warn",
+        icon: "alert",
+        title: `Suivi interrompu, dernière position à ${time(stats.lastT)}.`,
+        text: "Le téléphone ne donne plus de nouvelles : il est peut-être éteint ou sans réseau.",
       };
     } else {
       view.badge = { kind: "stale", text: "Pas de nouvelles" };

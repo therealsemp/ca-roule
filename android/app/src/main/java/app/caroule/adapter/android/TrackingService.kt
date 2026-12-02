@@ -20,6 +20,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import app.caroule.CaRouleApp
 import app.caroule.R
+import app.caroule.domain.FlushResult
 import app.caroule.domain.TrackingEngine
 import app.caroule.domain.model.TrackPoint
 import app.caroule.domain.model.TrackingProblem
@@ -124,7 +125,7 @@ class TrackingService : Service() {
             }
             while (isActive) {
                 delay(TRACK_POINT_PACKET_INTERVAL_MS)
-                engine.tick()
+                if (engine.tick() == FlushResult.RideEnded) return@launch endedByServer()
                 updateNotification()
             }
         }
@@ -138,6 +139,13 @@ class TrackingService : Service() {
             engine.stop()
             quit()
         }
+    }
+
+    /** The server has ended the ride (e.g. forgotten for 12 h, US10): tracking stops as after a normal stop. */
+    private fun endedByServer() {
+        locationClient.removeLocationUpdates(locationCallback)
+        tickJob?.cancel()
+        quit()
     }
 
     private fun quit() {

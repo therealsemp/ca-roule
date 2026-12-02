@@ -27,6 +27,8 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
 - Hono on Cloudflare Workers, D1 (SQLite). Run commands from `server/`.
 - Layout: `src/index.ts` assembles the app; `src/models.ts` holds the domain types (plain interfaces, no classes);
   `src/routes/` one file per URL resource (`users.ts`, `rides.ts`; `tracking.ts` for the public page);
+  `src/jobs/` the jobs run by the Cron Trigger, one file per job named after what it does (`purge-old-rides.ts`),
+  called from `scheduled` in `src/index.ts`;
   `src/middleware/`; `src/repositories/` the SQL, one file per table, mapping snake_case rows to camelCase models;
   `src/lib/` generic helpers only (e.g. crypto). Converting a received JSON body into a domain model is done by
   private functions in the route file that receives it.

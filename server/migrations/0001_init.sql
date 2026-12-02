@@ -26,8 +26,9 @@ CREATE TABLE ride (
 );
 
 -- One row per track point packet uploaded by the app, identified within its ride by the time of its earliest point.
+-- Deleted with its ride.
 CREATE TABLE track_point_packet (
-  ride_id TEXT NOT NULL REFERENCES ride(id),
+  ride_id TEXT NOT NULL REFERENCES ride(id) ON DELETE CASCADE,
   t INTEGER NOT NULL,
   received_at INTEGER NOT NULL,
   points TEXT NOT NULL,

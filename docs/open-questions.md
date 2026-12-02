@@ -9,7 +9,8 @@ Questions set aside while building the first simple version of the server. To be
   is shared from the app), the 300 m masking at both ends of the track, Room and Retrofit/Ktor (the app uses
   files and OkHttp), and "points every 2 to 5 s".
 - [ ] Should a ride be pausable, or is stop detection enough?
-- [ ] Forgotten ride (US10): is 2 hours without a packet the right delay before automatic closing?
+- [ ] Forgotten ride (US10): are 2 h without a point ("interrompu") and 12 h after the start (ended by the server)
+  the right delays? To tune on real rides.
 - [ ] Retention after the end (US13): are 7 days enough?
 
 ## API

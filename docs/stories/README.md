@@ -9,14 +9,15 @@ Everything that touches the infrastructure is tested before the first deployment
 1. [US17 — First position sent at once](17-first-position-sent-at-once.md) — done
 2. [US20 — Notify my contacts by SMS at start](20-notify-my-contacts-by-sms.md) — done
 3. [US10 — Forgotten or interrupted ride](10-forgotten-or-interrupted-ride.md) and
-   [US13 — Automatic purge](13-automatic-purge.md) (same Cron Trigger)
+   [US13 — Automatic purge](13-automatic-purge.md) (same Cron Trigger) — done
 4. [US14 — Sign in with Google](14-sign-in-with-google.md)
 5. First deployment to Cloudflare and [US18 — Install the app from the website](18-install-the-app-from-the-website.md)
 6. [US2 — Be tracked continuously](02-be-tracked-continuously.md): check on a real 5-hour ride
-7. [US19 — Update the app](19-update-the-app.md)
-8. [US21 — SMS at the end of the ride](21-sms-at-the-end-of-the-ride.md)
-9. [US16 — Ride type](16-ride-type.md)
-10. [US15 — Elevation gain](15-elevation-gain.md)
+7. [US22 — Resume after a crash](22-resume-after-a-crash.md) (place to confirm)
+8. [US19 — Update the app](19-update-the-app.md)
+9. [US21 — SMS at the end of the ride](21-sms-at-the-end-of-the-ride.md)
+10. [US16 — Ride type](16-ride-type.md)
+11. [US15 — Elevation gain](15-elevation-gain.md)
 
 ## Cyclist
 
@@ -26,8 +27,9 @@ Everything that touches the infrastructure is tested before the first deployment
 - [US4 — Configure the app](04-configure-the-app.md) — done
 - [US5 — Share the link on the fly](05-share-the-link-on-the-fly.md) — done
 - [US20 — Notify my contacts by SMS at start](20-notify-my-contacts-by-sms.md) — done
-- [US10 — Forgotten or interrupted ride](10-forgotten-or-interrupted-ride.md) — not started
+- [US10 — Forgotten or interrupted ride](10-forgotten-or-interrupted-ride.md) — done
 - [US17 — First position sent at once](17-first-position-sent-at-once.md) — done
+- [US22 — Resume after a crash](22-resume-after-a-crash.md) — not started
 - [US14 — Sign in with Google](14-sign-in-with-google.md) — not started
 - [US18 — Install the app from the website](18-install-the-app-from-the-website.md) — not started
 - [US19 — Update the app](19-update-the-app.md) — not started
@@ -41,7 +43,7 @@ Everything that touches the infrastructure is tested before the first deployment
 
 - [US11 — Create a profile](11-create-a-profile.md) — done
 - [US12 — Revoke a token](12-revoke-a-token.md) — done
-- [US13 — Automatic purge](13-automatic-purge.md) — not started
+- [US13 — Automatic purge](13-automatic-purge.md) — done
 
 ## Later (epics)
 

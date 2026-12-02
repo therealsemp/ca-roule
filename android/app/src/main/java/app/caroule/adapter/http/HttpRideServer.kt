@@ -49,8 +49,11 @@ class HttpRideServer(
             call("POST", "/api/rides/$rideId/track-point-packets", json.encodeToString(packet).toRequestBody(jsonType)) {}
             SendResult.ACCEPTED
         } catch (e: HttpException) {
-            // 400 invalid packet, 404 unknown ride, 409 ride ended: resending would fail again.
-            if (e.status in setOf(400, 404, 409)) SendResult.REJECTED else throw e
+            when (e.status) {
+                400 -> SendResult.REJECTED
+                404, 409 -> SendResult.RIDE_ENDED
+                else -> throw e
+            }
         }
 
     override suspend fun stopRide(rideId: String) {

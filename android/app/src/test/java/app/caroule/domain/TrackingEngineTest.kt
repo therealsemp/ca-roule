@@ -217,6 +217,32 @@ class TrackingEngineTest {
     }
 
     @Test
+    fun `a ride ended by the server ends on the phone too, as after a stop`() = runTest {
+        engine.start()
+        api.rideEnded = true
+        engine.addPoint(point(1))
+
+        assertEquals(FlushResult.RideEnded, engine.tick())
+        assertEquals(TrackingStatus(shareUrl = "https://x/s/r1"), engine.status.value)
+        assertNull(engine.ride)
+        engine.addPoint(point(2))
+        api.rideEnded = false
+        engine.tick()
+        assertEquals(emptyList<List<Long>>(), api.sentTimes())
+    }
+
+    @Test
+    fun `stopping a ride already ended by the server does not stop it again`() = runTest {
+        engine.start()
+        api.rideEnded = true
+        engine.addPoint(point(1))
+
+        assertEquals(FlushResult.Done, engine.stop())
+        assertEquals(emptyList<String>(), api.stopped)
+        assertNull(engine.status.value.problem)
+    }
+
+    @Test
     fun `stop sends the last points then ends the ride`() = runTest {
         engine.start()
         engine.addPoint(point(1))
@@ -264,6 +290,7 @@ private class FakeRideServer : RideServer {
     var online = true
     var tokenValid = true
     var reject = false
+    var rideEnded = false
     var sendAttempts = 0
     val sent = mutableListOf<TrackPointPacket>()
     val sentTo = mutableSetOf<String>()
@@ -290,6 +317,7 @@ private class FakeRideServer : RideServer {
         sendAttempts++
         checkOnline()
         if (reject) return SendResult.REJECTED
+        if (rideEnded) return SendResult.RIDE_ENDED
         sent += packet
         sentTo += rideId
         return SendResult.ACCEPTED

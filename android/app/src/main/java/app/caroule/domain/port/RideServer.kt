@@ -31,6 +31,12 @@ enum class SendResult {
     /** Stored (or already stored): remove it from the queue. */
     ACCEPTED,
 
-    /** Refused for good (invalid packet, unknown or ended ride): retrying will not help, drop it. */
+    /** Refused for good (invalid packet): retrying will not help, drop it. */
     REJECTED,
+
+    /**
+     * The ride is ended or no longer exists on the server, e.g. ended automatically 12 h after its start (US10):
+     * tracking must stop.
+     */
+    RIDE_ENDED,
 }

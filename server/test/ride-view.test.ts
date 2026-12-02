@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CONNECTION_ERROR,
+  INTERRUPTED_AFTER_MS,
   STALE_AFTER_MS,
   describeRide,
   describeStats,
@@ -85,6 +86,11 @@ describe("ridePhase", () => {
     expect(ridePhase(ride(), stats(T9H, T9H + 10 * MIN), T9H + 10 * MIN + STALE_AFTER_MS + 1)).toBe("stale");
   });
 
+  it("is interrupted after 2 hours without a point", () => {
+    expect(ridePhase(ride(), stats(T9H, T9H + 10 * MIN), T9H + 10 * MIN + INTERRUPTED_AFTER_MS)).toBe("stale");
+    expect(ridePhase(ride(), stats(T9H, T9H + 10 * MIN), T9H + 10 * MIN + INTERRUPTED_AFTER_MS + 1)).toBe("interrupted");
+  });
+
   it("is ended once stopped, even without news", () => {
     expect(ridePhase(ride({ endedAt: T9H + 60 * MIN }), stats(T9H, T9H), T9H + 600 * MIN)).toBe("ended");
   });
@@ -124,6 +130,18 @@ describe("describeRide", () => {
       badge: { kind: "stale", text: "Pas de nouvelles" },
       subtitle: "Dernière position : il y a 10 min",
       status: { kind: "warn", icon: "alert", title: "Pas de nouvelles depuis 09 h 28." },
+    });
+  });
+
+  it("interrupted, told apart from a finished ride", () => {
+    const view = describeRide(ride(), stats(T9H, T9H + 162 * MIN), opts(T9H + 300 * MIN));
+    expect(view).toMatchObject({
+      phase: "interrupted",
+      title: "Suivi de Julien interrompu",
+      badge: { kind: "stale", text: "Interrompu" },
+      subtitle: "Dernière position : il y a 2 h 18",
+      status: { kind: "warn", icon: "alert", title: "Suivi interrompu, dernière position à 11 h 42." },
+      mapLabel: { name: "Julien", text: "il y a 2 h 18" },
     });
   });
 

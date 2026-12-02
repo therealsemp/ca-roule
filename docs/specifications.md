@@ -45,6 +45,10 @@ decided.
   - no speed filter.
 - Stopping sends the remaining points, then ends the ride; the phone forgets the ride even if the server cannot
   be reached.
+- A ride still in progress 12 h after its start is ended by the server (forgotten ride), at the time of its last
+  packet; when the server says a ride is ended, the app stops tracking as after a normal stop.
+- A ride and its packets are deleted 7 days after its end (checked twice a day).
+- Scheduled server tasks run at most twice a day, to stay far within the D1 free tier.
 
 ## Tracking page
 
@@ -52,7 +56,8 @@ decided.
 - Shows the track, the current position, start time, distance, duration, average speed and how long ago the last
   position was received; the start time shown is the first point's.
 - States, each with its own banner: waiting for the first position, live, no news (no new point for more than
-  5 min), finished (with its end time and the full track), connection problem, ride unavailable.
+  5 min), interrupted (no new point for more than 2 h, never shown as finished), finished (with its end time and
+  the full track), connection problem, ride unavailable (unknown or deleted).
 - Loads all packets once, then only the newer ones; stops refreshing once the ride is finished.
 - Readable on a phone. The map credits (OpenStreetMap…) always stay visible.
 

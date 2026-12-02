@@ -10,6 +10,7 @@ import app.caroule.domain.model.TrackingStatus.Phase
 import app.caroule.domain.port.TrackPointPacketQueue
 import app.caroule.domain.port.RideServer
 import app.caroule.domain.port.RideStore
+import app.caroule.domain.port.SendResult
 import app.caroule.domain.port.TokenRejectedException
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -108,11 +109,17 @@ class TrackingEngine(
 
     /**
      * Moves the buffered points into a new queued packet, then sends everything queued, unless the token was
-     * refused: then the packets wait for [settingsChanged].
+     * refused: then the packets wait for [settingsChanged]. If the server has ended the ride
+     * ([FlushResult.RideEnded]), the ride is over on the phone too: the caller stops tracking.
      */
     suspend fun tick(): FlushResult = mutex.withLock {
         cutTrackPointPacket()
         val result = if (tokenRejected) FlushResult.Failed(TokenRejectedException("Token refused")) else flush()
+        if (result == FlushResult.RideEnded) {
+            forgetRide()
+            _status.update { TrackingStatus(shareUrl = it.shareUrl) }
+            return@withLock result
+        }
         if (result is FlushResult.Failed && result.error is TokenRejectedException) tokenRejected = true
         _status.update {
             when {
@@ -138,21 +145,31 @@ class TrackingEngine(
             store.load()?.let { ride ->
                 cutTrackPointPacket()
                 result = flush()
-                try {
-                    server.stopRide(ride.id)
-                } catch (e: IOException) {
-                    result = FlushResult.Failed(e)
+                // A ride already ended by the server needs no stop.
+                if (result == FlushResult.RideEnded) {
+                    result = FlushResult.Done
+                } else {
+                    try {
+                        server.stopRide(ride.id)
+                    } catch (e: IOException) {
+                        result = FlushResult.Failed(e)
+                    }
                 }
             }
-            synchronized(buffer) { buffer.clear() }
-            queue.clear()
-            store.clear()
-            tokenRejected = false
-            waitingForFirstAccuratePoint = false
+            forgetRide()
             val problem = (result as? FlushResult.Failed)?.let { TrackingProblem.StopFailed(it.error.message) }
             _status.update { TrackingStatus(shareUrl = it.shareUrl, problem = problem) }
             result
         }
+    }
+
+    /** Clears the ride, its points and its packets from the phone. */
+    private fun forgetRide() {
+        synchronized(buffer) { buffer.clear() }
+        queue.clear()
+        store.clear()
+        tokenRejected = false
+        waitingForFirstAccuratePoint = false
     }
 
     /** Atomically changes the phase if it is [phase]; returns false otherwise. */
@@ -175,12 +192,13 @@ class TrackingEngine(
         val ride = store.load() ?: return FlushResult.Done
         while (true) {
             val packet = queue.oldest() ?: return FlushResult.Done
-            try {
-                // Accepted or rejected for good (SendResult): in both cases the packet leaves the queue.
+            val result = try {
                 server.sendTrackPointPacket(ride.id, packet)
             } catch (e: IOException) {
                 return FlushResult.Failed(e)
             }
+            if (result == SendResult.RIDE_ENDED) return FlushResult.RideEnded
+            // Accepted or rejected for good: in both cases the packet leaves the queue.
             queue.remove(packet)
         }
     }
@@ -188,5 +206,7 @@ class TrackingEngine(
 
 sealed interface FlushResult {
     data object Done : FlushResult
+    /** The server has ended the ride (or it no longer exists): tracking stops. */
+    data object RideEnded : FlushResult
     data class Failed(val error: IOException) : FlushResult
 }

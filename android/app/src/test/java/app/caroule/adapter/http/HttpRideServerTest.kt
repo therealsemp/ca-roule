@@ -73,11 +73,17 @@ class HttpRideServerTest {
     }
 
     @Test
-    fun `sendTrackPointPacket reports final refusals as rejected`() = runTest {
-        for (code in listOf(400, 404, 409)) {
-            respond(code, """{"error":"x"}""")
-            assertEquals(SendResult.REJECTED, client.sendTrackPointPacket("abc", packet))
-        }
+    fun `sendTrackPointPacket reports an invalid packet as rejected`() = runTest {
+        respond(400, """{"error":"invalid_track_point_packet","message":"x"}""")
+        assertEquals(SendResult.REJECTED, client.sendTrackPointPacket("abc", packet))
+    }
+
+    @Test
+    fun `sendTrackPointPacket reports an ended or unknown ride as ended`() = runTest {
+        respond(409, """{"error":"ride_ended"}""")
+        assertEquals(SendResult.RIDE_ENDED, client.sendTrackPointPacket("abc", packet))
+        respond(404, """{"error":"ride_not_found"}""")
+        assertEquals(SendResult.RIDE_ENDED, client.sendTrackPointPacket("abc", packet))
     }
 
     @Test
