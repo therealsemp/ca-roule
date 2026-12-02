@@ -130,6 +130,34 @@ class TrackingEngineTest {
     }
 
     @Test
+    fun `the first accurate point asks to be sent at once, with the points measured before it`() = runTest {
+        engine.start()
+        assertFalse(engine.addPoint(TrackPoint(1, 45.0, 5.0, 80.0)))
+        assertTrue(engine.addPoint(TrackPoint(2, 45.0, 5.0, 12.0)))
+        engine.tick()
+        assertEquals(listOf(listOf(1L, 2L)), api.sentTimes())
+
+        assertFalse(engine.addPoint(point(3)))
+    }
+
+    @Test
+    fun `a point of unknown accuracy counts as accurate`() = runTest {
+        engine.start()
+        assertTrue(engine.addPoint(TrackPoint(1, 45.0, 5.0, null)))
+    }
+
+    @Test
+    fun `each new ride sends its first accurate point at once`() = runTest {
+        engine.start()
+        engine.addPoint(point(1))
+        engine.stop()
+        assertFalse(engine.addPoint(point(2)))
+
+        engine.start()
+        assertTrue(engine.addPoint(point(3)))
+    }
+
+    @Test
     fun `tick without new points sends nothing`() = runTest {
         engine.start()
         engine.tick()

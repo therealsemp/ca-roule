@@ -2,7 +2,7 @@
 
 **Role:** Cyclist
 
-**Status:** not started.
+**Status:** done.
 
 As a cyclist, I want my first position to be sent as soon as the phone has a GPS fix, so that my loved ones see
 where I am right away instead of waiting up to 30 s after the start.

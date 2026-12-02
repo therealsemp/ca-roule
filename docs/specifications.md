@@ -34,7 +34,8 @@ decided.
 - A ride exists only on the server: if the server cannot be reached or refuses the token at start, no ride is
   started and the app says why. Without a GPS fix, the ride starts anyway and waits for the first position.
 - Position measured every 2 s, high accuracy (values to revisit with US16, ride type).
-- Points are sent in packets every 30 s; the tracking page refreshes every 30 s.
+- Points are sent in packets every 30 s; the tracking page refreshes every 30 s. The first accurate point of a
+  ride (accuracy of 30 m or better) is sent at once, with the points measured before it.
 - Unsent packets are kept on the phone and resent in order; network and server errors are retried at each send.
   Packets refused for good (invalid packet, unknown or ended ride) are dropped.
 - Stats (distance, duration, average speed) are computed from the raw points, with the same rules on the

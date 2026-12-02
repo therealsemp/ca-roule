@@ -6,7 +6,7 @@ Each story gives its status under its role. Three roles: the cyclist (one of the
 
 Everything that touches the infrastructure is tested before the first deployment.
 
-1. [US17 — First position sent at once](17-first-position-sent-at-once.md)
+1. [US17 — First position sent at once](17-first-position-sent-at-once.md) — done
 2. [US20 — Notify my contacts by SMS at start](20-notify-my-contacts-by-sms.md)
 3. [US10 — Forgotten or interrupted ride](10-forgotten-or-interrupted-ride.md) and
    [US13 — Automatic purge](13-automatic-purge.md) (same Cron Trigger)
@@ -27,7 +27,7 @@ Everything that touches the infrastructure is tested before the first deployment
 - [US5 — Share the link on the fly](05-share-the-link-on-the-fly.md) — done
 - [US20 — Notify my contacts by SMS at start](20-notify-my-contacts-by-sms.md) — not started
 - [US10 — Forgotten or interrupted ride](10-forgotten-or-interrupted-ride.md) — not started
-- [US17 — First position sent at once](17-first-position-sent-at-once.md) — not started
+- [US17 — First position sent at once](17-first-position-sent-at-once.md) — done
 - [US14 — Sign in with Google](14-sign-in-with-google.md) — not started
 - [US18 — Install the app from the website](18-install-the-app-from-the-website.md) — not started
 - [US19 — Update the app](19-update-the-app.md) — not started

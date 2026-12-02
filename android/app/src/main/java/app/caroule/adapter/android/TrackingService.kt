@@ -54,7 +54,15 @@ class TrackingService : Service() {
 
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
-            result.locations.forEach { engine.addPoint(it.toPoint()) }
+            result.locations.forEach { location ->
+                // The first accurate point is sent at once (US17); the others wait for the next tick.
+                if (engine.addPoint(location.toPoint())) {
+                    scope.launch {
+                        engine.tick()
+                        updateNotification()
+                    }
+                }
+            }
         }
     }
 

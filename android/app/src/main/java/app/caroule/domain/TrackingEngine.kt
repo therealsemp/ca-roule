@@ -1,6 +1,7 @@
 package app.caroule.domain
 
 import app.caroule.domain.model.ActiveRide
+import app.caroule.domain.model.RideStats
 import app.caroule.domain.model.TrackPointPacket
 import app.caroule.domain.model.TrackPoint
 import app.caroule.domain.model.TrackingProblem
@@ -37,6 +38,9 @@ class TrackingEngine(
     /** Set when the server refused the token: sending waits for new settings instead of retrying in a loop. */
     @Volatile private var tokenRejected = false
 
+    /** Set at start until the first accurate point, which is sent at once instead of after the send interval. */
+    @Volatile private var waitingForFirstAccuratePoint = false
+
     val status: StateFlow<TrackingStatus> = _status.asStateFlow()
 
     /** The ride in progress, if any. */
@@ -62,6 +66,7 @@ class TrackingEngine(
             synchronized(buffer) { buffer.clear() }
             queue.clear()
             store.save(ride)
+            waitingForFirstAccuratePoint = true
             _status.value = TrackingStatus(phase = Phase.TRACKING, shareUrl = ride.shareUrl, startedAt = ride.startedAt)
             ride
         }
@@ -76,11 +81,19 @@ class TrackingEngine(
         return ride
     }
 
-    fun addPoint(point: TrackPoint) {
-        synchronized(buffer) { buffer.add(point) }
+    /**
+     * Adds a measured point. Returns true for the first accurate point of the ride: the caller should then [tick]
+     * at once, so that followers see the position without waiting for the send interval.
+     */
+    fun addPoint(point: TrackPoint): Boolean {
+        val firstAccurate = synchronized(buffer) {
+            buffer.add(point)
+            (waitingForFirstAccuratePoint && RideStats.isAccurate(point)).also { if (it) waitingForFirstAccuratePoint = false }
+        }
         _status.update {
             it.copy(pointsSinceStart = it.pointsSinceStart + 1, lastPointAt = point.t, stats = it.stats.add(point))
         }
+        return firstAccurate
     }
 
     fun report(problem: TrackingProblem) {
@@ -135,6 +148,7 @@ class TrackingEngine(
             queue.clear()
             store.clear()
             tokenRejected = false
+            waitingForFirstAccuratePoint = false
             val problem = (result as? FlushResult.Failed)?.let { TrackingProblem.StopFailed(it.error.message) }
             _status.update { TrackingStatus(shareUrl = it.shareUrl, problem = problem) }
             result

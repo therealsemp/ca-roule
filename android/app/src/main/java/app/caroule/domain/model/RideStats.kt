@@ -22,7 +22,7 @@ data class RideStats(
     val avgSpeedKmh: Double? get() = if (durationMs > 0) distanceM / 1000 / (durationMs / 3_600_000.0) else null
 
     fun add(point: TrackPoint): RideStats {
-        if (point.acc != null && point.acc > MAX_ACCURACY_M) return this
+        if (!isAccurate(point)) return this
         val previous = lastKept ?: return copy(firstT = point.t, lastT = point.t, lastKept = point)
         if (point.t <= previous.t) return this
         return copy(distanceM = distanceM + haversine(previous, point), lastT = point.t, lastKept = point)
@@ -33,6 +33,9 @@ data class RideStats(
         const val MAX_ACCURACY_M = 30.0
 
         private const val EARTH_RADIUS_M = 6_371_000.0
+
+        /** Accurate enough to be kept: accuracy of [MAX_ACCURACY_M] or better, or unknown. */
+        fun isAccurate(point: TrackPoint): Boolean = point.acc == null || point.acc <= MAX_ACCURACY_M
 
         /** Great-circle distance in metres. */
         fun haversine(a: TrackPoint, b: TrackPoint): Double {
