@@ -49,7 +49,8 @@ class TrackingService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val locationClient by lazy { LocationServices.getFusedLocationProviderClient(this) }
-    private val engine: TrackingEngine get() = (application as CaRouleApp).engine
+    private val app: CaRouleApp get() = application as CaRouleApp
+    private val engine: TrackingEngine get() = app.engine
     private var tickJob: Job? = null
 
     private val locationCallback = object : LocationCallback() {
@@ -70,7 +71,7 @@ class TrackingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> start()
+            ACTION_START -> start(intent.getStringArrayListExtra(EXTRA_CONTACT_IDS).orEmpty())
             ACTION_STOP -> stop()
             // Restarted by the system after the process was killed: resume the ride in progress, if any.
             else -> resume()
@@ -84,11 +85,14 @@ class TrackingService : Service() {
         super.onDestroy()
     }
 
-    private fun start() {
+    /** Starts the ride, then tells the contacts chosen on the home screen (US20). */
+    private fun start(contactIds: List<String>) {
         if (engine.status.value.phase != Phase.IDLE) return
         goForeground(getString(R.string.notification_starting))
         scope.launch {
-            if (engine.start() != null) track() else quit()
+            val ride = engine.start() ?: return@launch quit()
+            track()
+            app.notifyContactsAtStartUseCase.notify(contactIds, getString(R.string.sms_ride_started, ride.shareUrl))
         }
     }
 
@@ -187,6 +191,7 @@ class TrackingService : Service() {
         private const val TAG = "TrackingService"
         internal const val ACTION_START = "app.caroule.START"
         internal const val ACTION_STOP = "app.caroule.STOP"
+        private const val EXTRA_CONTACT_IDS = "contact_ids"
         // A channel's importance cannot be raised once created: a new id applies the settings above.
         private const val CHANNEL_ID = "ride_tracking"
         private const val NOTIFICATION_ID = 1
@@ -196,8 +201,12 @@ class TrackingService : Service() {
         const val TRACK_POINT_PACKET_INTERVAL_MS = 30_000L
         private const val NOTIFICATION_REFRESH_MS = 10_000L
 
-        fun start(context: Context) {
-            ContextCompat.startForegroundService(context, Intent(context, TrackingService::class.java).setAction(ACTION_START))
+        /** Starts a ride and sends the SMS to the contacts [contactIds]. */
+        fun start(context: Context, contactIds: List<String>) {
+            val intent = Intent(context, TrackingService::class.java)
+                .setAction(ACTION_START)
+                .putStringArrayListExtra(EXTRA_CONTACT_IDS, ArrayList(contactIds))
+            ContextCompat.startForegroundService(context, intent)
         }
 
         fun stop(context: Context) {

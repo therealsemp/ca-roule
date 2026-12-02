@@ -1,10 +1,18 @@
 package app.caroule.ui
 
 import android.Manifest
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import app.caroule.domain.model.SmsFailure
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.LinearEasing
@@ -27,6 +35,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,6 +53,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +77,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,6 +85,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.caroule.R
 import app.caroule.adapter.android.TrackingService
+import app.caroule.domain.model.Contact
+import app.caroule.domain.model.SmsDelivery
 import app.caroule.domain.model.TrackingProblem
 import app.caroule.domain.model.TrackingStatus
 import app.caroule.domain.model.TrackingStatus.Phase
@@ -82,41 +97,87 @@ import kotlinx.coroutines.flow.StateFlow
 /** Without a fix for longer than this, the GPS indicator turns yellow. */
 private const val GPS_STALE_MS = 15_000L
 
-/** Home screen (start the ride, US1) and ride screen (status, figures, stop and share, US3 and US5). */
+/** How long the SMS bubble stays once every SMS is sent, or when one failed. */
+internal const val SMS_SENT_SHOWN_MS = 4_000L
+internal const val SMS_FAILED_SHOWN_MS = 10_000L
+internal const val SMS_FADE_MS = 500
+
+/**
+ * Home screen (contacts to notify and start, US1 and US20) and ride screen (status, figures, SMS sent, stop and
+ * share, US3, US5 and US20).
+ */
 @Composable
 fun TrackingScreen(
     status: StateFlow<TrackingStatus>,
     /** The cyclist's first name for the home title, null if unknown. */
     firstName: String?,
+    contacts: List<Contact>,
+    smsDeliveries: StateFlow<List<SmsDelivery>>,
+    /** Called once the SMS bubble of the ride screen has faded out: it is shown only once. */
+    onSmsDeliveriesSeen: () -> Unit,
+    /** Adds the picked contact, or finds it if its number is already in the list; null if it was not added. */
+    onAddContact: (PickedContact) -> Contact?,
+    onRemoveContact: (Contact) -> Unit,
     onPermissionDenied: () -> Unit,
     onEditSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val status by status.collectAsStateWithLifecycle()
+    val deliveries by smsDeliveries.collectAsStateWithLifecycle()
+    // Chosen anew for each ride: nobody is selected when the home screen shows up again after a ride.
+    val rideInProgress = status.phase == Phase.TRACKING || status.phase == Phase.STOPPING
+    var selected by rememberSaveable(rideInProgress) { mutableStateOf(emptySet<String>()) }
+    val start = { TrackingService.start(context, contacts.map { it.id }.filter { it in selected }) }
 
-    val permissions = buildList {
-        add(Manifest.permission.ACCESS_FINE_LOCATION)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
-    }
     val requestPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) TrackingService.start(context)
+        // Without the SMS permission the ride starts anyway; the ride screen then says the SMS could not be sent.
+        if (granted[Manifest.permission.ACCESS_FINE_LOCATION] ?: hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)) start()
         else onPermissionDenied()
     }
+    val pickContact = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        // The contact just added is selected: it was added to be notified (the only exception to "nobody is preselected").
+        val added = result.data?.data?.let { uri -> readPickedContact(context, uri) }?.let(onAddContact)
+        if (added != null) selected = selected + added.id
+    }
+    val openContactPicker = { pickContact.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }
+    // The picker gives the name and number without any permission; the photo needs READ_CONTACTS. Refused, the
+    // contact is added anyway and shows its initial.
+    val requestContactsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { openContactPicker() }
 
     when (status.phase) {
         Phase.IDLE, Phase.STARTING -> HomeContent(
             status = status,
             firstName = firstName,
+            contacts = { enabled ->
+                ContactsRow(
+                    contacts = contacts,
+                    selected = selected,
+                    onToggle = { contact -> selected = if (contact.id in selected) selected - contact.id else selected + contact.id },
+                    onAdd = {
+                        if (hasPermission(context, Manifest.permission.READ_CONTACTS)) openContactPicker()
+                        else requestContactsPermission.launch(Manifest.permission.READ_CONTACTS)
+                    },
+                    onRemove = { contact -> selected = selected - contact.id; onRemoveContact(contact) },
+                    enabled = enabled,
+                )
+            },
+            notified = contacts.filter { it.id in selected },
             onStart = {
-                if (hasLocationPermission(context)) TrackingService.start(context)
-                else requestPermissions.launch(permissions.toTypedArray())
+                val missing = buildList {
+                    add(Manifest.permission.ACCESS_FINE_LOCATION)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+                    if (selected.isNotEmpty()) add(Manifest.permission.SEND_SMS)
+                }.filterNot { hasPermission(context, it) }
+                if (missing.isEmpty()) start() else requestPermissions.launch(missing.toTypedArray())
             },
             onEditSettings = onEditSettings,
             modifier = modifier,
         )
         Phase.TRACKING, Phase.STOPPING -> RideContent(
             status = status,
+            smsDeliveries = deliveries,
+            onSmsDeliveriesSeen = onSmsDeliveriesSeen,
             onEditSettings = onEditSettings,
             onStop = { TrackingService.stop(context) },
             onShare = { url -> shareLink(context, url) },
@@ -131,6 +192,10 @@ fun TrackingScreen(
 private fun HomeContent(
     status: TrackingStatus,
     firstName: String?,
+    /** The contacts row, enabled or not. */
+    contacts: @Composable (enabled: Boolean) -> Unit,
+    /** The contacts selected, named on the start button. */
+    notified: List<Contact>,
     onStart: () -> Unit,
     onEditSettings: () -> Unit,
     modifier: Modifier,
@@ -156,9 +221,10 @@ private fun HomeContent(
                     )
                 }
             }
-            Spacer(Modifier.weight(1f))
+            // The title sits high; the free space goes between it and the start block, which stays near the thumb.
+            Spacer(Modifier.weight(0.15f))
             Image(painterResource(R.drawable.logo_mark), contentDescription = null, modifier = Modifier.size(132.dp))
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(4.dp))
             if (firstName == null) {
                 Text(stringResource(R.string.tracking_home_question), style = MaterialTheme.typography.displayLarge, color = brand.text)
             } else {
@@ -170,10 +236,14 @@ private fun HomeContent(
                     textAlign = TextAlign.Center,
                 )
             }
-            Spacer(Modifier.height(48.dp))
-
-            status.problem?.let { ProblemCard(it, onEditSettings) }
+            // A wide gap after the title, a narrow one between the contacts and the button: they go together.
+            Spacer(Modifier.weight(0.65f).heightIn(min = 48.dp))
+            contacts(!starting)
             Spacer(Modifier.height(16.dp))
+            status.problem?.let {
+                ProblemCard(it, onEditSettings)
+                Spacer(Modifier.height(16.dp))
+            }
             Button(
                 onClick = onStart,
                 enabled = !starting,
@@ -190,12 +260,19 @@ private fun HomeContent(
                     Spacer(Modifier.width(12.dp))
                 }
                 Text(
-                    stringResource(if (starting) R.string.tracking_starting else R.string.tracking_start),
+                    when {
+                        starting -> stringResource(R.string.tracking_starting)
+                        notified.isEmpty() -> stringResource(R.string.tracking_start)
+                        notified.size == 1 -> stringResource(R.string.tracking_start_and_notify_one, notified.single().firstName)
+                        else -> stringResource(R.string.tracking_start_and_notify_many, notified.size)
+                    },
                     style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             // The free space goes below the button, then the hills keep their own room.
-            Spacer(Modifier.weight(0.6f))
+            Spacer(Modifier.weight(0.3f))
             Spacer(Modifier.height(170.dp))
         }
     }
@@ -271,6 +348,8 @@ private fun Hills(modifier: Modifier) {
 @Composable
 private fun RideContent(
     status: TrackingStatus,
+    smsDeliveries: List<SmsDelivery>,
+    onSmsDeliveriesSeen: () -> Unit,
     onEditSettings: () -> Unit,
     onStop: () -> Unit,
     onShare: (String) -> Unit,
@@ -324,6 +403,7 @@ private fun RideContent(
         }
 
         Spacer(Modifier.weight(1f))
+        SmsBubble(smsDeliveries, onSmsDeliveriesSeen)
         status.shareUrl?.let { url ->
             OutlinedButton(
                 onClick = { onShare(url) },
@@ -426,6 +506,12 @@ private fun StatusPill(status: TrackingStatus, now: Long) {
         status.lastSentAt != null -> formatAge(now - status.lastSentAt)
         else -> stringResource(R.string.tracking_waiting_text)
     }
+    Pill(icon, tone, title, text)
+}
+
+/** The rounded bubble of the ride screen: an icon in a coloured circle, a title and an optional text. */
+@Composable
+private fun Pill(icon: Int, tone: Tone, title: String, text: String?, modifier: Modifier = Modifier) {
     val (accent, soft) = when (tone) {
         Tone.Ok -> brand.green to brand.greenSoft
         Tone.Warning -> brand.yellow to brand.yellowSoft
@@ -434,7 +520,7 @@ private fun StatusPill(status: TrackingStatus, now: Long) {
     }
 
     Row(
-        Modifier
+        modifier
             .clip(RoundedCornerShape(32.dp))
             .background(brand.surface)
             .border(1.dp, brand.border, RoundedCornerShape(32.dp))
@@ -456,6 +542,65 @@ private fun StatusPill(status: TrackingStatus, now: Long) {
         }
     }
 }
+
+/**
+ * The SMS sent at start (US20), shown once: "sending", then the result, which fades out by itself or on a tap.
+ * A failure stays longer and says to share the link by hand; there is no retry.
+ */
+@Composable
+private fun SmsBubble(deliveries: List<SmsDelivery>, onSeen: () -> Unit) {
+    var visible by remember { mutableStateOf(true) }
+    // What the bubble shows, kept while it fades out even if the deliveries are cleared meanwhile.
+    var shown by remember { mutableStateOf(deliveries) }
+    if (deliveries.isNotEmpty()) shown = deliveries
+    val settled = shown.isNotEmpty() && shown.none { it.state == SmsDelivery.State.Sending }
+    val failed = shown.filter { it.state is SmsDelivery.State.Failed }
+    LaunchedEffect(settled, visible) {
+        if (settled && visible) {
+            delay(if (failed.isEmpty()) SMS_SENT_SHOWN_MS else SMS_FAILED_SHOWN_MS)
+            visible = false
+        }
+        if (!visible) {
+            delay(SMS_FADE_MS.toLong())
+            onSeen()
+        }
+    }
+
+    AnimatedVisibility(visible = visible && deliveries.isNotEmpty(), enter = fadeIn(), exit = fadeOut(tween(SMS_FADE_MS))) {
+        val modifier = Modifier.padding(bottom = 16.dp).clickable { visible = false }
+        when {
+            !settled -> Pill(R.drawable.ic_hourglass, Tone.Neutral, stringResource(R.string.tracking_sms_sending_title), toNames(shown), modifier)
+            failed.isEmpty() -> Pill(R.drawable.ic_check, Tone.Ok, stringResource(R.string.tracking_sms_sent_title), toNames(shown), modifier)
+            else -> Pill(
+                R.drawable.ic_alert,
+                Tone.Warning,
+                stringResource(R.string.tracking_sms_failed_title, names(failed)),
+                stringResource(R.string.tracking_sms_failed_text, failureText((failed.first().state as SmsDelivery.State.Failed).reason)),
+                modifier,
+            )
+        }
+    }
+}
+
+@Composable
+private fun toNames(deliveries: List<SmsDelivery>) = stringResource(R.string.tracking_sms_to, names(deliveries))
+
+/** "Marie", "Marie et Paul", "Marie, Paul et Sophie". */
+@Composable
+private fun names(deliveries: List<SmsDelivery>): String {
+    val firstNames = deliveries.map { it.contact.firstName }
+    return if (firstNames.size == 1) firstNames.single()
+    else stringResource(R.string.tracking_sms_names_and, firstNames.dropLast(1).joinToString(", "), firstNames.last())
+}
+
+@Composable
+private fun failureText(reason: SmsFailure): String = stringResource(
+    when (reason) {
+        SmsFailure.NoService -> R.string.tracking_sms_failure_no_service
+        SmsFailure.PermissionMissing -> R.string.tracking_sms_failure_permission
+        SmsFailure.Other -> R.string.tracking_sms_failure_other
+    },
+)
 
 private enum class Tone { Ok, Warning, Error, Neutral }
 
@@ -513,8 +658,8 @@ private fun OpenSettingsButton(onClick: () -> Unit) {
     }
 }
 
-private fun hasLocationPermission(context: Context) =
-    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+private fun hasPermission(context: Context, permission: String) =
+    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
 private fun shareLink(context: Context, url: String) {
     val send = Intent(Intent.ACTION_SEND)

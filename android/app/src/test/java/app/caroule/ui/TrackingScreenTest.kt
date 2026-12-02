@@ -2,7 +2,17 @@ package app.caroule.ui
 
 import android.content.Intent
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -11,6 +21,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.caroule.R
+import app.caroule.domain.model.Contact
+import app.caroule.domain.model.SmsDelivery
+import app.caroule.domain.model.SmsFailure
 import app.caroule.domain.model.RideStats
 import app.caroule.domain.model.TrackPoint
 import app.caroule.domain.model.TrackingProblem
@@ -36,6 +49,11 @@ class TrackingScreenTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val status = MutableStateFlow(TrackingStatus())
+    private val deliveries = MutableStateFlow(emptyList<SmsDelivery>())
+    private val marie = Contact("1", "Marie Dupont", "+33600000001", null)
+    private val paul = Contact("2", "Paul", "+33600000002", null)
+    private var contacts by mutableStateOf(listOf(marie, paul))
+    private var removed: Contact? = null
     private var settingsOpened = false
 
     private fun text(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
@@ -45,7 +63,17 @@ class TrackingScreenTest {
     fun setUp() {
         compose.setContent {
             CaRouleTheme {
-                TrackingScreen(status = status, firstName = "Julien", onPermissionDenied = {}, onEditSettings = { settingsOpened = true })
+                TrackingScreen(
+                    status = status,
+                    firstName = "Julien",
+                    contacts = contacts,
+                    smsDeliveries = deliveries,
+                    onSmsDeliveriesSeen = { deliveries.value = emptyList() },
+                    onAddContact = { null },
+                    onRemoveContact = { removed = it },
+                    onPermissionDenied = {},
+                    onEditSettings = { settingsOpened = true },
+                )
             }
         }
     }
@@ -57,6 +85,109 @@ class TrackingScreenTest {
         compose.onNodeWithText(text(R.string.tracking_start)).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.tracking_settings_button)).performClick()
         assertTrue(settingsOpened)
+    }
+
+    @Test
+    fun `the contacts are shown with nobody selected, a tap selects one and a second tap unselects it`() {
+        val marieFace = compose.onNodeWithContentDescription("Marie Dupont")
+        compose.onNodeWithText(text(R.string.tracking_contacts_title)).assertIsDisplayed()
+        marieFace.assert(hasStateDescription(text(R.string.tracking_contact_not_selected)))
+        compose.onNodeWithContentDescription("Paul").assert(hasStateDescription(text(R.string.tracking_contact_not_selected)))
+        compose.onNodeWithContentDescription(text(R.string.tracking_contacts_add)).assertIsDisplayed()
+
+        marieFace.performClick()
+        marieFace.assert(hasStateDescription(text(R.string.tracking_contact_selected)))
+        marieFace.performClick()
+        marieFace.assert(hasStateDescription(text(R.string.tracking_contact_not_selected)))
+    }
+
+    @Test
+    fun `without any contact, a text next to plus explains what the contacts are for`() {
+        compose.onNodeWithText(text(R.string.tracking_contacts_explanation)).assertDoesNotExist()
+
+        contacts = emptyList()
+
+        compose.onNodeWithText(text(R.string.tracking_contacts_explanation)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tracking_start)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `with many contacts, plus stays on screen and the faces scroll`() {
+        contacts = (1..8).map { Contact("$it", "Contact $it", "+3360000000$it", null) }
+
+        compose.onNodeWithContentDescription(text(R.string.tracking_contacts_add)).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Contact 8").assertIsNotDisplayed()
+        compose.onNodeWithContentDescription("Contact 8").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.tracking_contacts_add)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the start button names who will be notified`() {
+        compose.onNodeWithText(text(R.string.tracking_start)).assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("Marie Dupont").performClick()
+        compose.onNodeWithText(text(R.string.tracking_start_and_notify_one, "Marie")).assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("Paul").performClick()
+        compose.onNodeWithText(text(R.string.tracking_start_and_notify_many, 2)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a long press on a face offers to remove the contact`() {
+        compose.onNodeWithContentDescription("Paul").performTouchInput { longClick() }
+        compose.onNodeWithText(text(R.string.tracking_contact_remove_title, "Paul")).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tracking_contact_remove_confirm)).performClick()
+        assertEquals(paul, removed)
+    }
+
+    /** The ride screen with [smsDeliveries], the clock stopped so that the bubble's timers can be checked. */
+    private fun rideWithSms(vararg smsDeliveries: SmsDelivery) {
+        compose.mainClock.autoAdvance = false
+        status.value = TrackingStatus(Phase.TRACKING, shareUrl = "https://x/s/r1")
+        deliveries.value = smsDeliveries.toList()
+        compose.mainClock.advanceTimeBy(1_000)
+    }
+
+    @Test
+    fun `while the SMS are being sent, a bubble says so`() {
+        rideWithSms(SmsDelivery(marie, SmsDelivery.State.Sending), SmsDelivery(paul, SmsDelivery.State.Sent))
+        compose.onNodeWithText(text(R.string.tracking_sms_sending_title)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tracking_sms_to, text(R.string.tracking_sms_names_and, "Marie", "Paul"))).assertIsDisplayed()
+    }
+
+    @Test
+    fun `once every SMS is sent, the bubble says to whom, then fades out for good`() {
+        rideWithSms(SmsDelivery(marie, SmsDelivery.State.Sent), SmsDelivery(paul, SmsDelivery.State.Sent))
+        compose.onNodeWithText(text(R.string.tracking_sms_sent_title)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tracking_sms_to, text(R.string.tracking_sms_names_and, "Marie", "Paul"))).assertIsDisplayed()
+
+        compose.mainClock.advanceTimeBy(SMS_SENT_SHOWN_MS + SMS_FADE_MS + 1_000)
+        compose.onNodeWithText(text(R.string.tracking_sms_sent_title)).assertDoesNotExist()
+        assertEquals(emptyList<SmsDelivery>(), deliveries.value)
+    }
+
+    @Test
+    fun `a failed SMS says who and why, points to the manual share, and stays longer`() {
+        rideWithSms(
+            SmsDelivery(marie, SmsDelivery.State.Sent),
+            SmsDelivery(paul, SmsDelivery.State.Failed(SmsFailure.NoService)),
+        )
+        val title = text(R.string.tracking_sms_failed_title, "Paul")
+        compose.onNodeWithText(title).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tracking_sms_failed_text, text(R.string.tracking_sms_failure_no_service))).assertIsDisplayed()
+
+        compose.mainClock.advanceTimeBy(SMS_SENT_SHOWN_MS + SMS_FADE_MS + 1_000)
+        compose.onNodeWithText(title).assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(SMS_FAILED_SHOWN_MS)
+        compose.onNodeWithText(title).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a tap on the SMS bubble dismisses it`() {
+        rideWithSms(SmsDelivery(marie, SmsDelivery.State.Sent))
+        compose.onNodeWithText(text(R.string.tracking_sms_to, "Marie")).performClick()
+        compose.mainClock.advanceTimeBy(SMS_FADE_MS + 1_000L)
+        compose.onNodeWithText(text(R.string.tracking_sms_sent_title)).assertDoesNotExist()
     }
 
     @Test
@@ -136,4 +267,6 @@ class TrackingScreenTest {
         status.value = TrackingStatus(problem = TrackingProblem.StartFailed("HTTP 500"))
         compose.onNodeWithText(text(R.string.tracking_problem_start_failed, "HTTP 500")).assertIsDisplayed()
     }
+
+    private fun hasStateDescription(value: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value)
 }

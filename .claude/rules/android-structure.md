@@ -9,13 +9,18 @@ Packages under `app.caroule`:
 
 ```
 domain/            the app's logic, plain Kotlin
-  model/           data classes: TrackPoint, TrackPointPacket, ActiveRide, User, ServerSettings, TrackingStatus, RideStats
-  port/            interfaces the domain needs from the outside: RideServer, RideStore, TrackPointPacketQueue, SettingsStore
-  *.kt             use cases: TrackingEngine, which owns the tracking state and publishes it as a StateFlow
+  model/           data classes: TrackPoint, TrackPointPacket, ActiveRide, User, ServerSettings, TrackingStatus, RideStats,
+                   Contact, SmsDelivery
+  port/            interfaces the domain needs from the outside: RideServer, RideStore, TrackPointPacketQueue, SettingsStore,
+                   ContactStore, SmsSender
+  usecase/         use cases, one class each, named `<Action>UseCase`: NotifyContactsAtStartUseCase, the SMS sent
+                   at start
+  TrackingEngine   owns the tracking state and publishes it as a StateFlow (to be split into use cases)
 adapter/           implementations of the ports and Android entry points
   http/            RideServer over OkHttp (HttpRideServer)
-  storage/         SharedPreferences, files, Keystore (PrefsRideStore, FileTrackPointPacketQueue, PrefsSettingsStore)
-  android/         Android components driving the domain (TrackingService: GPS, timers, notification)
+  storage/         SharedPreferences, files, Keystore (PrefsRideStore, FileTrackPointPacketQueue, PrefsSettingsStore,
+                   PrefsContactStore)
+  android/         Android components driving the domain (TrackingService: GPS, timers, notification; AndroidSmsSender)
 ui/                Compose screens and MainActivity; ui/theme/ the brand theme (colours of track.css, Manrope font)
 CaRouleApp.kt      wiring: the only place that creates adapters and plugs them into the ports
 ```

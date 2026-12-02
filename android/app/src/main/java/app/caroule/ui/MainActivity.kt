@@ -34,9 +34,23 @@ class MainActivity : ComponentActivity() {
                         onBack = if (initial != null) ({ editingSettings = false }) else null,
                     )
                 } else {
+                    var contacts by remember { mutableStateOf(app.contactStore.list()) }
                     TrackingScreen(
                         status = app.engine.status,
                         firstName = app.settings.loadFirstName(),
+                        contacts = contacts,
+                        smsDeliveries = app.notifyContactsAtStartUseCase.deliveries,
+                        onSmsDeliveriesSeen = app.notifyContactsAtStartUseCase::clearDeliveries,
+                        onAddContact = { picked ->
+                            // A number already in the list is not added twice: the contact already there is returned.
+                            val number = picked.phone.filter { it.isDigit() || it == '+' }
+                            contacts.find { it.phone.filter { c -> c.isDigit() || c == '+' } == number }
+                                ?: app.contactStore.add(picked.name, picked.phone, picked.photo).also { contacts = app.contactStore.list() }
+                        },
+                        onRemoveContact = { contact ->
+                            app.contactStore.remove(contact.id)
+                            contacts = app.contactStore.list()
+                        },
                         onPermissionDenied = { app.engine.report(TrackingProblem.LocationPermissionMissing) },
                         onEditSettings = { editingSettings = true },
                     )

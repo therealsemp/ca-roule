@@ -92,8 +92,8 @@ val Manrope = FontFamily(manrope(400), manrope(500), manrope(600), manrope(700),
 private val typography = Typography().run {
     fun TextStyle.manrope() = copy(fontFamily = Manrope)
     copy(
-        displayLarge = displayLarge.manrope().copy(fontWeight = FontWeight.ExtraBold, fontSize = 52.sp, letterSpacing = (-1.5).sp),
-        displayMedium = displayMedium.manrope().copy(fontWeight = FontWeight.ExtraBold, fontSize = 46.sp, letterSpacing = (-1.2).sp),
+        displayLarge = displayLarge.manrope().copy(fontWeight = FontWeight.ExtraBold, fontSize = 52.sp, lineHeight = 56.sp, letterSpacing = (-1.5).sp),
+        displayMedium = displayMedium.manrope().copy(fontWeight = FontWeight.ExtraBold, fontSize = 46.sp, lineHeight = 50.sp, letterSpacing = (-1.2).sp),
         headlineMedium = headlineMedium.manrope().copy(fontWeight = FontWeight.Bold),
         headlineSmall = headlineSmall.manrope().copy(fontWeight = FontWeight.Bold),
         titleLarge = titleLarge.manrope().copy(fontWeight = FontWeight.Bold),

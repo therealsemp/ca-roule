@@ -8,6 +8,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- Only to read the photo of a contact chosen in the picker (US20) -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
+    <!-- SMS at start (US20) is optional: the app also runs on a device without telephony. -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <application
         android:name=".CaRouleApp"

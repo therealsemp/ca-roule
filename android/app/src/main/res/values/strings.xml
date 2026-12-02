@@ -8,8 +8,25 @@
     <string name="tracking_home_name">%s\u00A0?</string>
     <string name="tracking_home_question">Ça roule\u00A0?</string>
     <string name="tracking_start">Démarrer ma sortie</string>
+    <!-- Start button when contacts are selected: %s is the first name of the only one, %d the number of them (2 or more) -->
+    <string name="tracking_start_and_notify_one">Démarrer et prévenir %s</string>
+    <string name="tracking_start_and_notify_many">Démarrer et prévenir %d proches</string>
     <string name="tracking_starting">Démarrage…</string>
     <string name="tracking_settings_button">Réglages</string>
+
+    <!-- Home: contacts to notify by SMS at start (US20) -->
+    <string name="tracking_contacts_title">Prévenir au départ</string>
+    <!-- Shown next to "+" while no contact has been added -->
+    <string name="tracking_contacts_explanation">Ajoute les proches à prévenir : ils recevront un SMS avec le lien de ton suivi quand tu démarres.</string>
+    <string name="tracking_contacts_add">Ajouter un contact</string>
+    <!-- Spoken state of a contact's face -->
+    <string name="tracking_contact_selected">sera prévenu</string>
+    <string name="tracking_contact_not_selected">ne sera pas prévenu</string>
+    <!-- %s: the contact's name -->
+    <string name="tracking_contact_remove_title">Retirer %s ?</string>
+    <string name="tracking_contact_remove_text">Ce contact ne sera plus proposé au départ.</string>
+    <string name="tracking_contact_remove_confirm">Retirer</string>
+    <string name="tracking_contact_remove_cancel">Annuler</string>
 
     <!-- Ride in progress -->
     <string name="tracking_active">Suivi actif</string>
@@ -30,6 +47,20 @@
     <string name="tracking_share_link">Partager le lien</string>
     <!-- Text sent with the link; %s is the tracking page URL -->
     <string name="tracking_share_message">Suis ma sortie à vélo en direct : %s</string>
+
+    <!-- Bubble of the SMS sent at start (US20) -->
+    <string name="tracking_sms_sending_title">Envoi des SMS…</string>
+    <string name="tracking_sms_sent_title">SMS envoyé</string>
+    <!-- %s: the first names of the contacts (tracking_sms_names_and) -->
+    <string name="tracking_sms_to">à %s</string>
+    <string name="tracking_sms_failed_title">SMS non envoyé à %s</string>
+    <!-- %s: the reason (tracking_sms_failure_…) -->
+    <string name="tracking_sms_failed_text">%s : partage le lien à la main</string>
+    <!-- Joins first names: %1$s the first ones separated by commas, %2$s the last one -->
+    <string name="tracking_sms_names_and">%1$s et %2$s</string>
+    <string name="tracking_sms_failure_no_service">Pas de réseau mobile</string>
+    <string name="tracking_sms_failure_permission">Envoi de SMS non autorisé</string>
+    <string name="tracking_sms_failure_other">Envoi refusé par le téléphone</string>
 
     <!-- Problems (TrackingProblem); %s is the technical cause -->
     <string name="tracking_problem_start_failed">Impossible de démarrer la sortie : %s</string>
@@ -81,4 +112,7 @@
         <item quantity="one">%d paquet en attente de réseau</item>
         <item quantity="other">%d paquets en attente de réseau</item>
     </plurals>
+
+    <!-- SMS sent to the chosen contacts at start (US20); %s is the tracking page URL -->
+    <string name="sms_ride_started">Suis ma sortie à vélo en direct : %s</string>
 </resources>

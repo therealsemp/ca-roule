@@ -66,7 +66,14 @@ decided.
   waiting for the network, refused token).
 - The tracking link is shared with the Android share sheet (SMS, messaging apps…); the server sends no e-mail.
 - Starting a ride takes as few taps as possible, with big targets: the cyclist may wear gloves. The contacts to
-  notify by SMS at start (US20) are never preselected.
+  notify by SMS at start (US20) are never preselected, except the one just added; the start button names who
+  will be notified.
+- Each permission is asked when it is first needed, and the app still works without the optional ones: the
+  contacts permission only shows the photos of the contacts to notify (refused: their initial).
+- The SMS at start are sent by the phone, once the server has created the ride, with the text of the manual
+  share. The ride screen shows the result once, in a temporary bubble that never covers the stop and share
+  buttons; a failure (with the reason) stays longer and points to the manual share. No retry. The contacts
+  stay on the phone: the server knows nothing of them.
 - The token is stored encrypted on the phone.
 - Settings are saved only after a successful connection check with the server; the cyclist's first name
   returned by the server is kept for the home screen.

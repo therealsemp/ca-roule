@@ -7,6 +7,10 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
 - Naming: full, explicit names everywhere in code, SQL and URLs (`TrackPointPacket`, table `track_point_packet`,
   `/track-point-packets`). Only JSON attribute names that repeat per item, in API payloads and stored JSON, are
   minimal to save space (`t`, `lat`, `lon`, `acc`, `p`); one-off JSON fields (`startedAt`) stay readable.
+- A variable, property or parameter holding an object (a store, a repository, a use case, a port) is named after
+  its type: `contactStore: ContactStore`, `smsSender: SmsSender`,
+  `notifyContactsAtStartUseCase: NotifyContactsAtStartUseCase`. Not after what it handles (`contacts` reads as a
+  list of contacts) nor a bare part of the type that loses what it is about (`notifier`, `useCase`, `sender`, `store`).
 - Stories are implemented one at a time with the `story` skill (`/story US17`): uncommitted changes reviewed by
   the developer in difit, committed only when they say so.
 - Build the simplest version first. Questions and doubts go to `docs/open-questions.md` instead of being solved upfront.
