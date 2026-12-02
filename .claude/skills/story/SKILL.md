@@ -34,7 +34,7 @@ Never work on two stories at once: they share the working tree, the emulator and
 - Simplest version that meets every acceptance criterion; no work beyond the story.
 - A test for each acceptance criterion where it can be tested automatically (domain JVM tests with fakes,
   adapter tests, Compose tests, server Vitest tests). An API change updates `docs/api.md`, `server/test/api.test.ts`
-  and `HttpRideServerTest` together.
+  and `HttpCaRouleApiTest` together.
 - Texts in `strings.xml` (app) or the page sources (tracking page), in French.
 
 ## 3. Check

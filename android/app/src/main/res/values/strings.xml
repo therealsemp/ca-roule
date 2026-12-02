@@ -62,7 +62,7 @@
     <string name="tracking_sms_failure_permission">Envoi de SMS non autorisé</string>
     <string name="tracking_sms_failure_other">Envoi refusé par le téléphone</string>
 
-    <!-- Problems (TrackingProblem); %s is the technical cause -->
+    <!-- Problems (RideProblem); %s is the technical cause -->
     <string name="tracking_problem_start_failed">Impossible de démarrer la sortie : %s</string>
     <string name="tracking_problem_stop_failed">Sortie arrêtée, mais le serveur n\'a pas pu être joint : %s</string>
     <string name="tracking_problem_token_rejected">Le serveur a refusé ton jeton. Mets-le à jour dans les réglages.</string>

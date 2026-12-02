@@ -24,11 +24,12 @@ import app.caroule.R
 import app.caroule.domain.model.Contact
 import app.caroule.domain.model.SmsDelivery
 import app.caroule.domain.model.SmsFailure
+import app.caroule.domain.model.RideInProgress
 import app.caroule.domain.model.RideStats
 import app.caroule.domain.model.TrackPoint
-import app.caroule.domain.model.TrackingProblem
-import app.caroule.domain.model.TrackingStatus
-import app.caroule.domain.model.TrackingStatus.Phase
+import app.caroule.domain.model.RideProblem
+import app.caroule.domain.model.RideStatus
+import app.caroule.domain.model.RideStatus.Phase
 import app.caroule.ui.theme.CaRouleTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -48,7 +49,7 @@ class TrackingScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private val status = MutableStateFlow(TrackingStatus())
+    private val status = MutableStateFlow(RideStatus())
     private val deliveries = MutableStateFlow(emptyList<SmsDelivery>())
     private val marie = Contact("1", "Marie Dupont", "+33600000001", null)
     private val paul = Contact("2", "Paul", "+33600000002", null)
@@ -143,7 +144,7 @@ class TrackingScreenTest {
     /** The ride screen with [smsDeliveries], the clock stopped so that the bubble's timers can be checked. */
     private fun rideWithSms(vararg smsDeliveries: SmsDelivery) {
         compose.mainClock.autoAdvance = false
-        status.value = TrackingStatus(Phase.TRACKING, shareUrl = "https://x/s/r1")
+        status.value = RideStatus(Phase.TRACKING, rideInProgress = RideInProgress("r1", "https://x/s/r1", 42))
         deliveries.value = smsDeliveries.toList()
         compose.mainClock.advanceTimeBy(1_000)
     }
@@ -192,7 +193,7 @@ class TrackingScreenTest {
 
     @Test
     fun `while starting, the start button waits`() {
-        status.value = TrackingStatus(Phase.STARTING)
+        status.value = RideStatus(Phase.STARTING)
         compose.onNodeWithText(text(R.string.tracking_starting)).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.tracking_settings_button)).assertIsNotEnabled()
     }
@@ -200,7 +201,7 @@ class TrackingScreenTest {
     @Test
     fun `a ride in progress shows the figures and the stop button, without settings`() {
         val stats = RideStats().add(TrackPoint(0, 45.00, 5.0, 5.0)).add(TrackPoint(720_000, 45.10, 5.0, 5.0))
-        status.value = TrackingStatus(Phase.TRACKING, shareUrl = "https://x/s/r1", stats = stats)
+        status.value = RideStatus(Phase.TRACKING, rideInProgress = RideInProgress("r1", "https://x/s/r1", 42), stats = stats)
 
         compose.onNodeWithText(text(R.string.tracking_active)).assertIsDisplayed()
         compose.onNodeWithText("11,1 km").assertIsDisplayed()
@@ -213,26 +214,26 @@ class TrackingScreenTest {
 
     @Test
     fun `packets waiting for the network are shown in the status pill`() {
-        status.value = TrackingStatus(Phase.TRACKING, pendingTrackPointPackets = 2, problem = TrackingProblem.SendFailed("offline"))
+        status.value = RideStatus(Phase.TRACKING, pendingTrackPointPackets = 2, problem = RideProblem.SendFailed("offline"))
         compose.onNodeWithText(text(R.string.tracking_offline_title)).assertIsDisplayed()
         compose.onNodeWithText(plural(R.plurals.tracking_track_point_packets_waiting, 2)).assertIsDisplayed()
     }
 
     @Test
     fun `the last send is shown with its age`() {
-        status.value = TrackingStatus(Phase.TRACKING, lastSentAt = System.currentTimeMillis())
+        status.value = RideStatus(Phase.TRACKING, lastSentAt = System.currentTimeMillis())
         compose.onNodeWithText(text(R.string.tracking_sent_title)).assertIsDisplayed()
     }
 
     @Test
     fun `stopping shows that the last points are being sent`() {
-        status.value = TrackingStatus(Phase.STOPPING, shareUrl = "https://x/s/r1")
+        status.value = RideStatus(Phase.STOPPING, rideInProgress = RideInProgress("r1", "https://x/s/r1", 42))
         compose.onAllNodesWithText(text(R.string.tracking_stopping)).onFirst().assertIsDisplayed()
     }
 
     @Test
     fun `the share button sends the tracking link`() {
-        status.value = TrackingStatus(Phase.TRACKING, shareUrl = "https://x/s/r1")
+        status.value = RideStatus(Phase.TRACKING, rideInProgress = RideInProgress("r1", "https://x/s/r1", 42))
         compose.onNodeWithText(text(R.string.tracking_share_link)).performClick()
 
         val chooser = shadowOf(compose.activity).nextStartedActivity
@@ -244,7 +245,7 @@ class TrackingScreenTest {
 
     @Test
     fun `a refused token at start leads to the settings`() {
-        status.value = TrackingStatus(problem = TrackingProblem.TokenRejected)
+        status.value = RideStatus(problem = RideProblem.TokenRejected)
         compose.onNodeWithText(text(R.string.tracking_problem_token_rejected)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.tracking_token_rejected_open_settings)).performClick()
         assertTrue(settingsOpened)
@@ -252,7 +253,7 @@ class TrackingScreenTest {
 
     @Test
     fun `a refused token during a ride is not shown as a network problem`() {
-        status.value = TrackingStatus(Phase.TRACKING, pendingTrackPointPackets = 2, problem = TrackingProblem.TokenRejected)
+        status.value = RideStatus(Phase.TRACKING, pendingTrackPointPackets = 2, problem = RideProblem.TokenRejected)
         compose.onNodeWithText(text(R.string.tracking_token_rejected_title)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.tracking_offline_title)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.tracking_token_rejected_open_settings)).performClick()
@@ -261,10 +262,10 @@ class TrackingScreenTest {
 
     @Test
     fun `problems are explained on the home screen`() {
-        status.value = TrackingStatus(problem = TrackingProblem.LocationPermissionMissing)
+        status.value = RideStatus(problem = RideProblem.LocationPermissionMissing)
         compose.onNodeWithText(text(R.string.tracking_problem_location_permission)).assertIsDisplayed()
 
-        status.value = TrackingStatus(problem = TrackingProblem.StartFailed("HTTP 500"))
+        status.value = RideStatus(problem = RideProblem.StartFailed("HTTP 500"))
         compose.onNodeWithText(text(R.string.tracking_problem_start_failed, "HTTP 500")).assertIsDisplayed()
     }
 

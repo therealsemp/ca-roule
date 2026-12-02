@@ -84,12 +84,12 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.caroule.R
-import app.caroule.adapter.android.TrackingService
+import app.caroule.adapter.inbound.TrackingService
 import app.caroule.domain.model.Contact
 import app.caroule.domain.model.SmsDelivery
-import app.caroule.domain.model.TrackingProblem
-import app.caroule.domain.model.TrackingStatus
-import app.caroule.domain.model.TrackingStatus.Phase
+import app.caroule.domain.model.RideProblem
+import app.caroule.domain.model.RideStatus
+import app.caroule.domain.model.RideStatus.Phase
 import app.caroule.ui.theme.brand
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -108,7 +108,7 @@ internal const val SMS_FADE_MS = 500
  */
 @Composable
 fun TrackingScreen(
-    status: StateFlow<TrackingStatus>,
+    status: StateFlow<RideStatus>,
     /** The cyclist's first name for the home title, null if unknown. */
     firstName: String?,
     contacts: List<Contact>,
@@ -126,8 +126,7 @@ fun TrackingScreen(
     val status by status.collectAsStateWithLifecycle()
     val deliveries by smsDeliveries.collectAsStateWithLifecycle()
     // Chosen anew for each ride: nobody is selected when the home screen shows up again after a ride.
-    val rideInProgress = status.phase == Phase.TRACKING || status.phase == Phase.STOPPING
-    var selected by rememberSaveable(rideInProgress) { mutableStateOf(emptySet<String>()) }
+    var selected by rememberSaveable(status.rideInProgress?.id) { mutableStateOf(emptySet<String>()) }
     val start = { TrackingService.start(context, contacts.map { it.id }.filter { it in selected }) }
 
     val requestPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
@@ -190,7 +189,7 @@ fun TrackingScreen(
 
 @Composable
 private fun HomeContent(
-    status: TrackingStatus,
+    status: RideStatus,
     firstName: String?,
     /** The contacts row, enabled or not. */
     contacts: @Composable (enabled: Boolean) -> Unit,
@@ -347,7 +346,7 @@ private fun Hills(modifier: Modifier) {
 
 @Composable
 private fun RideContent(
-    status: TrackingStatus,
+    status: RideStatus,
     smsDeliveries: List<SmsDelivery>,
     onSmsDeliveriesSeen: () -> Unit,
     onEditSettings: () -> Unit,
@@ -388,7 +387,7 @@ private fun RideContent(
         PulseRing(Modifier.size(240.dp))
         Spacer(Modifier.height(28.dp))
         StatusPill(status, now)
-        if (status.problem == TrackingProblem.TokenRejected && !stopping) {
+        if (status.problem == RideProblem.TokenRejected && !stopping) {
             Spacer(Modifier.height(12.dp))
             OpenSettingsButton(onEditSettings)
         }
@@ -404,7 +403,7 @@ private fun RideContent(
 
         Spacer(Modifier.weight(1f))
         SmsBubble(smsDeliveries, onSmsDeliveriesSeen)
-        status.shareUrl?.let { url ->
+        status.rideInProgress?.shareUrl?.let { url ->
             OutlinedButton(
                 onClick = { onShare(url) },
                 shape = RoundedCornerShape(30.dp),
@@ -481,28 +480,28 @@ private fun PulseRing(modifier: Modifier) {
 
 /** The pill under the ring: last send, waiting for the network, or a problem. */
 @Composable
-private fun StatusPill(status: TrackingStatus, now: Long) {
+private fun StatusPill(status: RideStatus, now: Long) {
     val problem = status.problem
     val pending = status.pendingTrackPointPackets
     val (icon, tone) = when {
         status.phase == Phase.STOPPING -> R.drawable.ic_hourglass to Tone.Neutral
-        problem == TrackingProblem.LocationPermissionMissing || problem == TrackingProblem.TokenRejected -> R.drawable.ic_alert to Tone.Error
+        problem == RideProblem.LocationPermissionMissing || problem == RideProblem.TokenRejected -> R.drawable.ic_alert to Tone.Error
         pending > 0 -> R.drawable.ic_alert to Tone.Warning
         status.lastSentAt != null -> R.drawable.ic_check to Tone.Ok
         else -> R.drawable.ic_hourglass to Tone.Neutral
     }
     val title = when {
         status.phase == Phase.STOPPING -> stringResource(R.string.tracking_stopping)
-        problem == TrackingProblem.LocationPermissionMissing -> stringResource(R.string.tracking_problem_location_permission)
-        problem == TrackingProblem.TokenRejected -> stringResource(R.string.tracking_token_rejected_title)
+        problem == RideProblem.LocationPermissionMissing -> stringResource(R.string.tracking_problem_location_permission)
+        problem == RideProblem.TokenRejected -> stringResource(R.string.tracking_token_rejected_title)
         pending > 0 -> stringResource(R.string.tracking_offline_title)
         status.lastSentAt != null -> stringResource(R.string.tracking_sent_title)
         else -> stringResource(R.string.tracking_waiting_title)
     }
     val text = when {
-        status.phase == Phase.STOPPING || problem == TrackingProblem.LocationPermissionMissing -> null
+        status.phase == Phase.STOPPING || problem == RideProblem.LocationPermissionMissing -> null
         pending > 0 -> pluralStringResource(R.plurals.tracking_track_point_packets_waiting, pending, pending)
-        problem == TrackingProblem.TokenRejected -> stringResource(R.string.tracking_token_rejected_text)
+        problem == RideProblem.TokenRejected -> stringResource(R.string.tracking_token_rejected_text)
         status.lastSentAt != null -> formatAge(now - status.lastSentAt)
         else -> stringResource(R.string.tracking_waiting_text)
     }
@@ -623,14 +622,14 @@ private fun VerticalDivider(height: Dp = 56.dp) {
 // --- Problems on the home screen ---------------------------------------------------------------
 
 @Composable
-private fun ProblemCard(problem: TrackingProblem, onEditSettings: () -> Unit) {
+private fun ProblemCard(problem: RideProblem, onEditSettings: () -> Unit) {
     val text = when (problem) {
-        TrackingProblem.TokenRejected -> stringResource(R.string.tracking_problem_token_rejected)
-        is TrackingProblem.StartFailed -> stringResource(R.string.tracking_problem_start_failed, problem.cause.orEmpty())
-        is TrackingProblem.StopFailed -> stringResource(R.string.tracking_problem_stop_failed, problem.cause.orEmpty())
-        TrackingProblem.LocationPermissionMissing -> stringResource(R.string.tracking_problem_location_permission)
+        RideProblem.TokenRejected -> stringResource(R.string.tracking_problem_token_rejected)
+        is RideProblem.StartFailed -> stringResource(R.string.tracking_problem_start_failed, problem.cause.orEmpty())
+        is RideProblem.StopFailed -> stringResource(R.string.tracking_problem_stop_failed, problem.cause.orEmpty())
+        RideProblem.LocationPermissionMissing -> stringResource(R.string.tracking_problem_location_permission)
         // Sending problems belong to a ride in progress; once back home they no longer matter.
-        is TrackingProblem.SendFailed -> return
+        is RideProblem.SendFailed -> return
     }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(brand.redSoft).padding(14.dp),
@@ -641,7 +640,7 @@ private fun ProblemCard(problem: TrackingProblem, onEditSettings: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Text(text, color = brand.text, style = MaterialTheme.typography.bodyMedium)
         }
-        if (problem == TrackingProblem.TokenRejected) {
+        if (problem == RideProblem.TokenRejected) {
             Spacer(Modifier.height(10.dp))
             OpenSettingsButton(onEditSettings)
         }
