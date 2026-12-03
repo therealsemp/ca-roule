@@ -26,6 +26,14 @@ class MainActivity : ComponentActivity() {
                 var signInChecked by rememberSaveable { mutableStateOf(false) }
                 var signedIn by rememberSaveable { mutableStateOf(false) }
                 var firstName by rememberSaveable { mutableStateOf(caRouleApp.checkSignInUseCase.load()?.user?.firstName) }
+                // A newer version of the app (US19), looked for in the background, once per launch.
+                var updateChecked by rememberSaveable { mutableStateOf(false) }
+                var updateApkUrl by rememberSaveable { mutableStateOf<String?>(null) }
+                LaunchedEffect(Unit) {
+                    if (updateChecked) return@LaunchedEffect
+                    updateApkUrl = caRouleApp.checkForUpdateUseCase.check()?.apkUrl
+                    updateChecked = true
+                }
                 LaunchedEffect(Unit) {
                     if (signInChecked) return@LaunchedEffect
                     val account = caRouleApp.checkSignInUseCase.check()
@@ -55,6 +63,7 @@ class MainActivity : ComponentActivity() {
                         onPermissionDenied = { caRouleApp.reportRideProblemUseCase.report(RideProblem.LocationPermissionMissing) },
                         onSignInAgain = { signedIn = false },
                         checkingSignIn = !signInChecked,
+                        updateApkUrl = updateApkUrl,
                     )
                 }
             }

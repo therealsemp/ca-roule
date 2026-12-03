@@ -12,12 +12,12 @@ domain/            the app's logic, plain Kotlin
   model/           immutable data classes: TrackPoint, TrackPointPacket, RideInProgress, User, Account,
                    RideStatus (the ride in progress, its figures and the problem to show, with its transitions:
                    rideStarted, sent, rideEnded…), RideEvent (RideStarted, RideEnded: what happened, delivered
-                   once to the adapters that react to it), RideStats, Contact, SmsDelivery
+                   once to the adapters that react to it), RideStats, Contact, SmsDelivery, AppVersion
   port/            interfaces the domain needs from the outside (outbound ports): CaRouleApi, RideInProgressStore,
                    TrackPointPacketQueue, AccountStore, ContactStore, SmsSender, AltitudeProvider
   usecase/         an action triggered from outside (a screen, the tracking service), one class each, named
                    `<Action>UseCase`: StartRide, ResumeRide, RecordTrackPoint, SendTrackPoints, StopRide,
-                   ReportRideProblem, CheckSignIn, SignInWithGoogle, AddContact, RemoveContact,
+                   ReportRideProblem, CheckSignIn, CheckForUpdate, SignInWithGoogle, AddContact, RemoveContact,
                    NotifyContactsAtStart
   service/         business logic shared by several use cases, never called from outside: TrackPointPacketSender
 adapter/

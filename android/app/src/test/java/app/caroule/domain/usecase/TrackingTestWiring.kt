@@ -1,6 +1,7 @@
 package app.caroule.domain.usecase
 
 import app.caroule.domain.model.Account
+import app.caroule.domain.model.AppVersion
 import app.caroule.domain.model.RideEvent
 import app.caroule.domain.model.RideInProgress
 import app.caroule.domain.model.TrackPoint
@@ -73,6 +74,8 @@ class FakeCaRouleApi : CaRouleApi {
     val sent = mutableListOf<TrackPointPacket>()
     val sentTo = mutableSetOf<String>()
     val stopped = mutableListOf<String>()
+    /** The version of the app published by the server (US19); null: none. */
+    var publishedAppVersion: AppVersion? = null
 
     fun sentTimes() = sent.map { packet -> packet.points.map { it.t } }
 
@@ -113,6 +116,11 @@ class FakeCaRouleApi : CaRouleApi {
     override suspend fun stopRide(rideId: String) {
         checkOnline()
         stopped += rideId
+    }
+
+    override suspend fun latestAppVersion(): AppVersion? {
+        if (!online) throw IOException("offline")
+        return publishedAppVersion
     }
 }
 

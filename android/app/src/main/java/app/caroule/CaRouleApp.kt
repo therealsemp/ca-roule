@@ -19,6 +19,7 @@ import app.caroule.domain.port.ContactStore
 import app.caroule.domain.port.TrackPointPacketQueue
 import app.caroule.domain.service.TrackPointPacketSender
 import app.caroule.domain.usecase.AddContactUseCase
+import app.caroule.domain.usecase.CheckForUpdateUseCase
 import app.caroule.domain.usecase.CheckSignInUseCase
 import app.caroule.domain.usecase.NotifyContactsAtStartUseCase
 import app.caroule.domain.usecase.RecordTrackPointUseCase
@@ -102,6 +103,7 @@ class CaRouleApp : Application() {
     val stopRideUseCase by lazy { StopRideUseCase(caRouleApi, rideInProgressStore, trackPointPacketSender, mutableRideStatusFlow, rideEventFlow, rideMutex) }
     val reportRideProblemUseCase by lazy { ReportRideProblemUseCase(mutableRideStatusFlow) }
     val checkSignInUseCase by lazy { CheckSignInUseCase(caRouleApi, accountStore, rideStatusFlow) }
+    val checkForUpdateUseCase by lazy { CheckForUpdateUseCase(caRouleApi, BuildConfig.VERSION_CODE) }
     val signInWithGoogleUseCase by lazy { SignInWithGoogleUseCase(caRouleApi, accountStore, mutableRideStatusFlow) }
 
     /** The contacts that may be notified at start, published by the use cases that change them. */

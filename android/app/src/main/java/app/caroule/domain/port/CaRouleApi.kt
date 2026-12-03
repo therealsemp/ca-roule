@@ -1,6 +1,7 @@
 package app.caroule.domain.port
 
 import app.caroule.domain.model.Account
+import app.caroule.domain.model.AppVersion
 import app.caroule.domain.model.RideInProgress
 import app.caroule.domain.model.TrackPointPacket
 import app.caroule.domain.model.User
@@ -29,6 +30,9 @@ interface CaRouleApi {
     suspend fun sendTrackPointPacket(rideId: String, packet: TrackPointPacket): SendResult
 
     suspend fun stopRide(rideId: String)
+
+    /** The version of the app published with its APK (US19); null if the server publishes none. Needs no account. */
+    suspend fun latestAppVersion(): AppVersion?
 }
 
 /** The server refused the token (missing, unknown or revoked): the cyclist has to sign in again. */

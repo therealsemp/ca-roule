@@ -2,25 +2,33 @@
 
 **Role:** Cyclist
 
-**Status:** not started.
+**Status:** built; to check on a deployed instance (two deployments in a row).
 
 As a cyclist, I want the app to tell me when a new version is available and let me install it in one tap,
 since it does not come from the Play Store.
 
 ## Acceptance criteria
 
-- Each deployment publishes, next to the APK (US18), a version file (e.g. `/app/version.json`) with the version
-  number, the version name and the APK URL. The version number always increases (e.g. commit count or
-  timestamp), otherwise Android refuses to install over the current app.
-- The app checks it at launch, never during a ride. If a newer version exists, it shows "Nouvelle version
-  disponible" with a button that downloads the APK and opens the Android installer (the user confirms; no silent
-  update outside a store).
-- The server can require a minimum app version: an older app shows "Mise à jour requise" with the update button
-  instead of failing in the middle of a ride. Otherwise the API stays compatible with the versions in use.
+- Each deployment (`tools/deploy.ts`) gives the app a version number that always increases, otherwise Android
+  refuses to install over the current app: the minutes since 2020-01-01 at build time (`versionCode`). The
+  version name is the date and the commit: `2026.12.03 (1b96611)`. Development builds keep version 1.
+- The deployment refuses to run with uncommitted changes, so that the commit in the version name is the code
+  deployed.
+- Each deployment publishes, next to the APK (US18), `/app/version.json`: the version number, the version name
+  and the APK address.
+- Once per launch, the app reads it in the background, without delaying the home screen. If the
+  published version is newer, the home screen shows a discreet line below the start button, "Nouvelle version
+  disponible · Mettre à jour": no dialog, nothing moves the start button. Without network, or without the file
+  (local server), nothing is shown.
+- "Mettre à jour" opens the APK address in the browser, which downloads it; the cyclist opens it as for the first
+  install (US18). Android installs it over the app, keeping its data, since it is signed with the same key.
 
 ## Notes
 
-- Opening the APK URL in the browser is the simplest first version; downloading and installing from the app
-  needs an extra permission (`REQUEST_INSTALL_PACKAGES`).
+- Opening the APK in the browser is the simplest version: the browser may already install apps since the first
+  install. Downloading and installing from the app would need an extra permission (`REQUEST_INSTALL_PACKAGES`).
 - No hash needed to check the download: HTTPS protects it and Android checks the update is signed with the same
   key.
+- Set aside (`docs/open-questions.md`): a minimum version required by the server, a changelog shown in the app,
+  showing the update more visibly after a ride. No git tags or GitHub releases: the repository is shared by
+  instances that each deploy when they want, and the app is distributed from `/app`.

@@ -117,6 +117,21 @@ Tracking page (HTML). It polls the route below every 30 s and computes the stats
 Download page of the app (HTML, US18): a button to `/app/caroule.apk`, the release APK built by each deployment
 for this server, and the Android install steps.
 
+### `GET /app/version.json`
+
+The version of the app published with the APK (US19), a static file written by each deployment, read by the app
+at launch to offer the update. No token. 404 when no app was deployed (local server).
+
+```json
+{ "versionCode": 3567120, "versionName": "2026.12.03 (1b96611)", "apkUrl": "/app/caroule.apk" }
+```
+
+| Field | Type | Rule |
+| --- | --- | --- |
+| `versionCode` | integer | Android version code of the APK: minutes since 2020-01-01 at build time, so it always increases |
+| `versionName` | string | Shown to people: build date and commit |
+| `apkUrl` | string | Address of the APK, from the server's root |
+
 ### `GET /api/view/:rideId?after=<t>`
 
 Ride state and the packets whose `t` is greater than `after` (all packets if omitted), oldest first.

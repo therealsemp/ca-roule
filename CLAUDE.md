@@ -46,7 +46,8 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
   single, re-runnable setup of an instance) and read by `tools/deploy.ts` and the Android build;
   `server/.dev.vars` for `npm run dev`. `caroule.properties` also holds the release signing key (its keystore in
   base64). `tools/deploy.ts` builds
-  the release APK into `server/public/app/` (not committed), served by the download page `/app`.
+  the release APK and its `version.json` into `server/public/app/` (not committed), served by the download page
+  `/app` and read by the app to offer updates.
 - Design rule: the server stores and serves raw packets, the tracking page (`server/public/`) computes the stats. Stats logic lives in `public/stats.js` and is unit-tested.
 - Timestamps are epoch milliseconds everywhere. User tokens are stored as SHA-256 hashes only.
 - Admin: `npm run admin -- create-user <email> <first name>|revoke-tokens <email>|create-token <email>|list-users`

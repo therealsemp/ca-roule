@@ -15,6 +15,8 @@
     <!-- Spoken by the spinner shown at launch while the server checks the token (US14) -->
     <string name="tracking_checking_sign_in">Vérification de la connexion</string>
 
+    <!-- Discreet line below the start button when a newer version of the app is published (US19) -->
+    <string name="tracking_update_available">Nouvelle version disponible · Mettre à jour</string>
     <!-- Home: contacts to notify by SMS at start (US20) -->
     <string name="tracking_contacts_title">Prévenir au départ</string>
     <!-- Shown next to "+" while no contact has been added -->

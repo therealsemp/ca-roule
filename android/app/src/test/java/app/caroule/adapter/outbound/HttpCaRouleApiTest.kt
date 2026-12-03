@@ -1,6 +1,7 @@
 package app.caroule.adapter.outbound
 
 import app.caroule.domain.model.Account
+import app.caroule.domain.model.AppVersion
 import app.caroule.domain.model.RideInProgress
 import app.caroule.domain.model.TrackPointPacket
 import app.caroule.domain.model.TrackPoint
@@ -14,6 +15,7 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
@@ -158,5 +160,25 @@ class HttpCaRouleApiTest {
             } catch (_: TokenRejectedException) {
             }
         }
+    }
+
+    @Test
+    fun `latestAppVersion reads the published version, without the API token, and gives the full APK address`() = runTest {
+        respond(200, """{"versionCode":3567120,"versionName":"2026.12.03 (1b96611)","apkUrl":"/app/caroule.apk"}""")
+        val api = HttpCaRouleApi(mockWebServer.url("/").toString(), { null })
+        assertEquals(
+            AppVersion(3567120, "2026.12.03 (1b96611)", mockWebServer.url("/app/caroule.apk").toString()),
+            api.latestAppVersion(),
+        )
+        val request = mockWebServer.takeRequest()
+        assertEquals("GET", request.method)
+        assertEquals("/app/version.json", request.target)
+        assertNull(request.headers["Authorization"])
+    }
+
+    @Test
+    fun `latestAppVersion is null when the server publishes no version`() = runTest {
+        respond(404)
+        assertNull(httpCaRouleApi.latestAppVersion())
     }
 }

@@ -55,6 +55,9 @@ Questions set aside while building the first simple version of the server. To be
 - [ ] minSdk 29 (Android 10): fine for both phones?
 - [ ] The app is distributed from the website (US18). Alternative: Play Store closed testing (up to 100 invited
   testers, automatic updates, no warning; one-time 25 $ fee).
+- [ ] Updates (US19): a minimum app version required by the server ("Mise à jour requise"), if an API change
+  ever breaks older apps; a changelog shown with the update; offering the update more visibly after a ride if
+  the discreet line on the home screen goes unnoticed.
 - [ ] Google developer verification: Android is rolling out a requirement that apps installed outside the store
   come from a verified developer (wider rollout announced for 2027; a free "limited distribution" account exists
   for small groups). To follow: it may add a step to the install from the website (US18).

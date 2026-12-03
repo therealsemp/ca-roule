@@ -42,8 +42,9 @@ android {
         applicationId = "app.caroule"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        // Given by each deployment (tools/deploy.ts, US19): a number that always increases, and the date and commit.
+        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 1
+        versionName = providers.gradleProperty("versionName").getOrElse("dev")
 
         // Client ID of the "Web" OAuth client of the Google Cloud project (docs/setup/google-cloud.md): Google gives
         // the app an ID token meant for the server (US14). Empty without caroule.properties: signing in then fails.

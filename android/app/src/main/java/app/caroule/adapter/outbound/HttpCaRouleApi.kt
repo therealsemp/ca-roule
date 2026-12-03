@@ -1,6 +1,7 @@
 package app.caroule.adapter.outbound
 
 import app.caroule.domain.model.Account
+import app.caroule.domain.model.AppVersion
 import app.caroule.domain.model.RideInProgress
 import app.caroule.domain.model.TrackPoint
 import app.caroule.domain.model.TrackPointPacket
@@ -69,6 +70,14 @@ class HttpCaRouleApi(
         @SerialName("alt") val altitude: Double? = null,
     )
 
+    /** `GET /app/version.json`, written by each deployment (docs/api.md). */
+    @Serializable
+    private data class PublishedVersion(
+        @SerialName("versionCode") val versionCode: Int,
+        @SerialName("versionName") val versionName: String,
+        @SerialName("apkUrl") val apkUrl: String,
+    )
+
     private val json = Json { ignoreUnknownKeys = true }
     private val jsonType = "application/json".toMediaType()
     private val emptyBody = ByteArray(0).toRequestBody(null)
@@ -104,7 +113,20 @@ class HttpCaRouleApi(
         call("POST", "/api/rides/$rideId/stop", emptyBody) {}
     }
 
+    override suspend fun latestAppVersion(): AppVersion? =
+        try {
+            call("GET", "/app/version.json", authenticated = false) { decode<PublishedVersion>(it) }
+                // The APK address is relative to the server, which the app knows.
+                .let { AppVersion(it.versionCode, it.versionName, url(it.apkUrl)) }
+        } catch (e: HttpException) {
+            // No version published: a local server, or an instance deployed before US19.
+            if (e.status == 404) null else throw e
+        }
+
     private fun TrackPoint.toBody() = TrackPointBody(time = t, latitude = lat, longitude = lon, accuracy = acc, altitude = alt)
+
+    /** The full address of [path] on the server. */
+    private fun url(path: String) = serverUrl.trimEnd('/') + path
 
     private inline fun <reified T> decode(response: Response): T = json.decodeFromString(response.body.string())
 
@@ -122,7 +144,7 @@ class HttpCaRouleApi(
     ): T =
         withContext(Dispatchers.IO) {
             val request = Request.Builder()
-                .url(serverUrl.trimEnd('/') + path)
+                .url(url(path))
                 .method(method, body)
                 .apply {
                     if (authenticated) header("Authorization", "Bearer ${token() ?: throw IOException("Not signed in")}")

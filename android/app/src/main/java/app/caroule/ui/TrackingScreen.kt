@@ -50,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,6 +84,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.caroule.R
 import app.caroule.adapter.inbound.TrackingService
@@ -125,6 +127,8 @@ fun TrackingScreen(
     onSignInAgain: () -> Unit,
     modifier: Modifier = Modifier,
     checkingSignIn: Boolean = false,
+    /** The APK of a newer version of the app (US19), offered on the home screen; null if none. */
+    updateApkUrl: String? = null,
 ) {
     val context = LocalContext.current
     val status by status.collectAsStateWithLifecycle()
@@ -176,6 +180,8 @@ fun TrackingScreen(
                 if (missing.isEmpty()) start() else requestPermissions.launch(missing.toTypedArray())
             },
             onSignInAgain = onSignInAgain,
+            // The browser downloads the APK; the cyclist opens it to install, as the first time (US18).
+            onUpdate = updateApkUrl?.let { url -> { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) } },
             modifier = modifier,
         )
         Phase.TRACKING, Phase.STOPPING -> RideContent(
@@ -202,6 +208,8 @@ private fun HomeContent(
     notified: List<Contact>,
     onStart: () -> Unit,
     onSignInAgain: () -> Unit,
+    /** Installs the newer version of the app; null if there is none. */
+    onUpdate: (() -> Unit)?,
     modifier: Modifier,
 ) {
     HomeBackground(modifier) {
@@ -235,6 +243,16 @@ private fun HomeContent(
                 )
             } else {
                 HomeActions(status, contacts, notified, onStart, onSignInAgain)
+                // Discreet, below the start button: an update never stands in the way of a ride (US19).
+                onUpdate?.let {
+                    TextButton(onClick = it, modifier = Modifier.padding(top = 8.dp)) {
+                        Text(
+                            stringResource(R.string.tracking_update_available),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = brand.violetText,
+                        )
+                    }
+                }
             }
             // The free space goes below the button, then the hills keep their own room.
             Spacer(Modifier.weight(0.3f))

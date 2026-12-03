@@ -1,6 +1,7 @@
 // Deploys this instance from caroule.properties (written by tools/setup.ts): builds
-// the release app for the server's address and puts it on the website (/app/caroule.apk, US18), applies the
-// database migrations, then deploys the Worker with the Google client ID. One deployment = the site and its app.
+// the release app for the server's address and puts it on the website (/app/caroule.apk, US18) with its version
+// (/app/version.json, US19), applies the database migrations, then deploys the Worker with the Google client ID.
+// One deployment = the site and its app. Refuses to run with uncommitted changes: the app's version names the commit.
 // The first time, there is no database yet: `wrangler deploy` creates it, then the migrations create its tables.
 //
 //   node tools/deploy.ts      (or `npm run deploy` from server/)
@@ -20,6 +21,10 @@ const WORKER = /"name"\s*:\s*"([^"]+)"/.exec(wranglerConfig)?.[1];
 const properties = readProperties();
 if (!properties.googleWebClientId || !properties.cloudflareAccountId || !properties.androidKeystoreBase64) {
   console.error("caroule.properties is missing or incomplete: run `node tools/setup.ts` first.");
+  process.exit(1);
+}
+if (execFileSync("git", ["status", "--porcelain"], { cwd: ROOT, encoding: "utf8" }).trim()) {
+  console.error("Uncommitted changes: commit them first, the app's version names the commit it is built from.");
   process.exit(1);
 }
 const env = { ...process.env, CLOUDFLARE_ACCOUNT_ID: properties.cloudflareAccountId };
@@ -55,15 +60,31 @@ async function workerUrl(): Promise<string | null> {
   return result?.subdomain ? `https://${WORKER}.${result.subdomain}.workers.dev` : null;
 }
 
-/** Builds the signed release app for [serverUrl] and puts it in the website's files. */
+/**
+ * The version of the app built now (US19). The number always increases, as Android requires for an update: the
+ * minutes since 2020-01-01. The name says when and from which commit: "2026.12.03 (1b96611)".
+ */
+function appVersion(): { versionCode: number; versionName: string } {
+  const now = new Date();
+  const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
+  const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join(".");
+  return { versionCode: Math.floor((now.getTime() - Date.UTC(2020, 0, 1)) / 60_000), versionName: `${date} (${commit})` };
+}
+
+/** Builds the signed release app for [serverUrl] and puts it in the website's files, with its version. */
 function buildApp(serverUrl: string): void {
-  console.log(`Building the app for ${serverUrl}…`);
-  execFileSync("./gradlew", ["-q", `-PserverUrl=${serverUrl}`, "assembleRelease"], { cwd: ANDROID, stdio: "inherit" });
-  mkdirSync(join(SERVER, "public", "app"), { recursive: true });
-  copyFileSync(
-    join(ANDROID, "app", "build", "outputs", "apk", "release", "app-release.apk"),
-    join(SERVER, "public", "app", "caroule.apk"),
+  const { versionCode, versionName } = appVersion();
+  console.log(`Building the app ${versionName} for ${serverUrl}…`);
+  execFileSync(
+    "./gradlew",
+    ["-q", `-PserverUrl=${serverUrl}`, `-PversionCode=${versionCode}`, `-PversionName=${versionName}`, "assembleRelease"],
+    { cwd: ANDROID, stdio: "inherit" },
   );
+  const appDirectory = join(SERVER, "public", "app");
+  mkdirSync(appDirectory, { recursive: true });
+  copyFileSync(join(ANDROID, "app", "build", "outputs", "apk", "release", "app-release.apk"), join(appDirectory, "caroule.apk"));
+  // Read by the installed apps at launch, to offer the update (docs/api.md).
+  writeFileSync(join(appDirectory, "version.json"), JSON.stringify({ versionCode, versionName, apkUrl: "/app/caroule.apk" }) + "\n");
 }
 
 let serverUrl = await workerUrl();
