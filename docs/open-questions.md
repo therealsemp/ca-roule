@@ -46,6 +46,10 @@ Questions set aside while building the first simple version of the server. To be
 - [ ] After the process is killed, the service restarts itself (START_STICKY); Android 14+ may refuse to restart a location service from the background. To check on a real phone.
 - [ ] Battery optimisation / Doze may delay uploads with the screen off. Ask to exempt the app from battery optimisation? To check on a real 5-hour ride (US2).
 - [ ] GPS: one point every 2 s, high accuracy. Battery impact over a long ride?
+- [ ] The ride screen uses 25 to 45 % of a CPU core on the emulator while it is shown (the pulsing ring is an
+  endless animation, redrawn at every frame), and 0 % with the screen off or the app in the background. Matters
+  only if the screen stays on during a ride (phone on the handlebar): then make the animation sparser (a pulse
+  every few seconds).
 - [ ] The ride cannot be cancelled while it is starting (button hidden until the server answers).
 - [ ] The app is in French only (like the tracking page). An English version would only need `values-en/strings.xml`.
 - [ ] Distance, duration and speed shown in the app restart from zero if Android restarts the app during a ride (the server still has every point).
