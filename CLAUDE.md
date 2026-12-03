@@ -32,7 +32,8 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
   `src/middleware/`; `src/repositories/` the SQL, one file per table, mapping snake_case rows to camelCase models;
   `src/lib/` generic helpers only (e.g. crypto). Converting a received JSON body into a domain model is done by
   private functions in the route file that receives it.
-- Naming: SQL tables are singular (`user`, `token`, `ride`, `track_point_packet`); URL resources are plural (`/api/rides`).
+- Naming: SQL tables are singular (`user`, `token`, `ride`, `track_point_packet`); URL resources are plural (`/api/rides`),
+  except the sign-in actions under `/api/auth/` (`/api/auth/google`, route file `auth.ts`).
 - Vocabulary: a **ride** (never "session"); a ride's random id is also its share link. Points are `TrackPoint`
   objects `{t, lat, lon, acc}`, uploaded in **packets** (`TrackPointPacket`, never "batch"); a packet is identified
   by the time of its earliest point.
@@ -41,7 +42,9 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
   local database). After the first deploy: new file in `server/migrations/`, never edit an applied one. Run `npm run types` after changing `wrangler.jsonc`.
 - Design rule: the server stores and serves raw packets, the tracking page (`server/public/`) computes the stats. Stats logic lives in `public/stats.js` and is unit-tested.
 - Timestamps are epoch milliseconds everywhere. User tokens are stored as SHA-256 hashes only.
-- Admin: `npm run admin -- create-user <email> <first name>|rotate-token <email>|list-users` (`--remote` for production).
+- Admin: `npm run admin -- create-user <email> <first name>|revoke-tokens <email>|create-token <email>|list-users`
+  (`--remote` for production). Cyclists get their token by signing in with Google (US14); `create-token` is for
+  the developer's scripts.
 
 ## Android (`android/`)
 

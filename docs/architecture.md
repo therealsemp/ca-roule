@@ -51,7 +51,8 @@ Reference: [api.md](api.md).
 
 | Method | Route | Auth | Purpose |
 | --- | --- | --- | --- |
-| GET | /api/users/me | API token | Current user; tests the connection from the app |
+| POST | /api/auth/google | Google ID token | Sign in with Google: returns a new API token |
+| GET | /api/users/me | API token | Current user; checked by the app at launch |
 | POST | /api/rides | API token | Starts a ride, returns its id and tracking URL |
 | POST | /api/rides/:id/track-point-packets | API token | Receives a packet of points |
 | POST | /api/rides/:id/stop | API token | Ends the ride |

@@ -6,7 +6,6 @@ import app.caroule.domain.model.RideStatus
 import app.caroule.domain.model.RideStatus.Phase
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -43,12 +42,5 @@ class StartRideUseCaseTest {
         startRideUseCase.start()
         assertNull(startRideUseCase.start())
         assertEquals(1, caRouleApi.created)
-    }
-
-    @Test
-    fun `a ride the server accepts clears a token refused before`() = runTest {
-        trackingTestWiring.settingsStore.saveTokenRejected(true)
-        startRideUseCase.start()
-        assertFalse(trackingTestWiring.settingsStore.loadTokenRejected())
     }
 }

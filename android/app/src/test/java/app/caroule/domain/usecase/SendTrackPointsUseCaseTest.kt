@@ -1,7 +1,6 @@
 package app.caroule.domain.usecase
 
 import app.caroule.domain.model.RideStats
-import app.caroule.domain.model.ServerSettings
 import app.caroule.domain.model.RideProblem
 import app.caroule.domain.model.RideStatus
 import app.caroule.domain.model.RideInProgress
@@ -100,21 +99,20 @@ class SendTrackPointsUseCaseTest {
     }
 
     @Test
-    fun `with a refused token, packets wait for new settings instead of being resent at each send`() = runTest {
+    fun `with a refused token, packets stay queued and are retried at each send, like without network`() = runTest {
         trackingTestWiring.startRideUseCase.start()
         caRouleApi.tokenValid = false
         recordTrackPointUseCase.record(point(1))
         assertTrue(sendTrackPointsUseCase.send() is FlushResult.Failed)
         recordTrackPointUseCase.record(point(2))
         sendTrackPointsUseCase.send()
-        assertEquals(1, caRouleApi.sendAttempts)
+        assertEquals(2, caRouleApi.sendAttempts)
         assertEquals(RideProblem.TokenRejected, trackingTestWiring.rideStatus.problem)
         assertEquals(2, trackingTestWiring.rideStatus.pendingTrackPointPackets)
 
         caRouleApi.tokenValid = true
-        trackingTestWiring.configureServerUseCase.save(ServerSettings("https://x", "new"), "Test")
-        assertNull(trackingTestWiring.rideStatus.problem)
         assertEquals(FlushResult.Done, sendTrackPointsUseCase.send())
+        assertNull(trackingTestWiring.rideStatus.problem)
         assertEquals(listOf(1L, 2L), caRouleApi.sent.map { it.t })
     }
 
@@ -140,19 +138,5 @@ class SendTrackPointsUseCaseTest {
         caRouleApi.rideEnded = false
         sendTrackPointsUseCase.send()
         assertEquals(emptyList<List<Long>>(), caRouleApi.sentTimes())
-    }
-
-    @Test
-    fun `a refused token stays refused after an app restart, until new settings`() = runTest {
-        trackingTestWiring.startRideUseCase.start()
-        caRouleApi.tokenValid = false
-        recordTrackPointUseCase.record(point(1))
-        sendTrackPointsUseCase.send()
-
-        val restarted = TrackingTestWiring(caRouleApi, trackingTestWiring.rideInProgressStore, trackingTestWiring.settingsStore)
-        restarted.resumeRideUseCase.resume()
-        restarted.sendTrackPointsUseCase.send()
-        assertEquals(1, caRouleApi.sendAttempts)
-        assertEquals(RideProblem.TokenRejected, restarted.rideStatus.problem)
     }
 }

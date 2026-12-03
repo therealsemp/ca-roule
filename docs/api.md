@@ -6,7 +6,8 @@ JSON attribute names that repeat for every item (points, packets) are kept as sh
 
 ## Authentication
 
-App routes (`/api/users/…`, `/api/rides/…`) require one of the user's API tokens, created with the admin script (`npm run admin`):
+App routes (`/api/users/…`, `/api/rides/…`) require one of the user's API tokens, given to the app when the cyclist
+signs in with Google (`POST /api/auth/google`):
 
 ```
 Authorization: Bearer <token>
@@ -45,11 +46,31 @@ As JSON, a packet is `{"p": [TrackPoint, …]}`: `p` holds its points (JSON name
 
 ## App routes
 
+### `POST /api/auth/google`
+
+Signs in with Google (US14): exchanges a Google ID token for a new API token. No API token needed. The Google ID
+token is the one the app gets from "Sign in with Google" (Credential Manager), issued for the Web client of the
+Google Cloud project (`GOOGLE_CLIENT_ID` in `wrangler.jsonc`, see `google-cloud-setup.md`).
+
+```json
+{ "googleIdToken": "eyJhbGciOiJSUzI1NiIs…" }
+```
+
+The server checks the token's signature with Google's public keys, its issuer, audience and expiry, and that its
+e-mail is verified, then looks the e-mail up among the users declared by the admin.
+
+| Response | Meaning |
+| --- | --- |
+| `201 {"token": "…", "user": {"id": 1, "email": "camille@example.com", "firstName": "Camille"}}` | New API token (43 characters), stored as a hash; the user's other tokens still work (one per phone). |
+| `400 {"error": "invalid_request", "message": "googleIdToken is required"}` | Body invalid. |
+| `401 {"error": "invalid_google_id_token"}` | Not a valid Google ID token for this app. |
+| `403 {"error": "unknown_email"}` | The e-mail is not declared (`npm run admin -- create-user`). |
+
 ### `GET /api/users/me`
 
-The current user. Used to check the token ("Test connection" button).
+The current user. Used by the app at launch to check its token and refresh the first name.
 
-`200 {"id": 1, "email": "julien@example.com", "firstName": "Julien"}`
+`200 {"id": 1, "email": "camille@example.com", "firstName": "Camille"}`
 
 ### `POST /api/rides`
 
@@ -95,7 +116,7 @@ Ride state and the packets whose `t` is greater than `after` (all packets if omi
 
 ```json
 {
-  "cyclist": "Julien",
+  "cyclist": "Camille",
   "startedAt": 1764264000000,
   "endedAt": null,
   "packets": [{ "t": 1764264003000, "p": [{ "t": 1764264003000, "lat": 45.0001, "lon": 5.0002, "acc": 4.5 }] }]

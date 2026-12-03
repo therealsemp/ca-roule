@@ -1,5 +1,6 @@
 import { env, exports } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { sign } from "hono/jwt";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sha256Hex } from "../src/lib/crypto";
 
 const ALICE_TOKEN = "alice-token";
@@ -76,6 +77,96 @@ describe("authentication", () => {
     await createUser("Carol", "carol-phone-1", "carol-phone-2");
     for (const token of ["carol-phone-1", "carol-phone-2"]) {
       expect(await (await call("/api/users/me", { token })).json()).toMatchObject({ firstName: "Carol" });
+    }
+  });
+});
+
+describe("sign in with Google", () => {
+  const rsaKeyPair = () =>
+    crypto.subtle.generateKey(
+      { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+      true,
+      ["sign", "verify"],
+    ) as Promise<CryptoKeyPair>;
+
+  const jwk = async (key: CryptoKey) =>
+    ({ ...((await crypto.subtle.exportKey("jwk", key)) as JsonWebKey), kid: "google-key", alg: "RS256" }) as const;
+
+  // A key pair standing for Google's: the server fetches the public key from Google's JWKS URL, mocked here.
+  let privateJwk: JsonWebKey & { kid: string; alg: "RS256" };
+
+  beforeEach(async () => {
+    const keyPair = await rsaKeyPair();
+    privateJwk = await jwk(keyPair.privateKey);
+    const publicJwk = await jwk(keyPair.publicKey);
+    const realFetch = globalThis.fetch;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) =>
+      String(input instanceof Request ? input.url : input) === "https://www.googleapis.com/oauth2/v3/certs"
+        ? Promise.resolve(Response.json({ keys: [publicJwk] }))
+        : realFetch(input, init),
+    );
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  /** A Google ID token for [email], valid unless [claims] override it. */
+  function googleIdToken(email: string, claims: Record<string, unknown> = {}): Promise<string> {
+    const now = Math.floor(Date.now() / 1000);
+    return sign(
+      { iss: "https://accounts.google.com", aud: env.GOOGLE_CLIENT_ID, sub: "123", email, email_verified: true, iat: now, exp: now + 3600, ...claims },
+      privateJwk,
+    );
+  }
+
+  const signIn = async (googleIdToken: unknown) => call("/api/auth/google", { method: "POST", json: { googleIdToken } });
+
+  it("gives a new API token to a declared user, which then works", async () => {
+    const res = await signIn(await googleIdToken("Alice@Example.com"));
+    expect(res.status).toBe(201);
+    const body = await res.json<{ token: string; user: unknown }>();
+    expect(body).toEqual({
+      token: expect.stringMatching(/^[\w-]{43}$/),
+      user: { id: expect.any(Number), email: "alice@example.com", firstName: "Alice" },
+    });
+
+    expect((await call("/api/users/me", { token: body.token })).status).toBe(200);
+    // The previous tokens of the user still work: one per phone.
+    expect((await call("/api/users/me", { token: ALICE_TOKEN })).status).toBe(200);
+    const stored = await env.DB.prepare("SELECT created_at FROM token WHERE token_hash = ?").bind(await sha256Hex(body.token)).first();
+    expect(stored).toEqual({ created_at: expect.any(Number) });
+  });
+
+  it("refuses an e-mail address not declared by the admin", async () => {
+    const res = await signIn(await googleIdToken("carol@example.com"));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "unknown_email" });
+  });
+
+  it("refuses a token that is not a valid Google ID token for this app", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    for (const idToken of [
+      "not-a-jwt",
+      await googleIdToken("alice@example.com", { aud: "another-app.apps.googleusercontent.com" }),
+      await googleIdToken("alice@example.com", { iss: "https://evil.example.com" }),
+      await googleIdToken("alice@example.com", { exp: now - 60 }),
+      await googleIdToken("alice@example.com", { email_verified: false }),
+    ]) {
+      const res = await signIn(idToken);
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({ error: "invalid_google_id_token" });
+    }
+  });
+
+  it("refuses a token signed by another key", async () => {
+    privateJwk = await jwk((await rsaKeyPair()).privateKey);
+    expect((await signIn(await googleIdToken("alice@example.com"))).status).toBe(401);
+  });
+
+  it("requires a googleIdToken", async () => {
+    for (const googleIdToken of [undefined, "", 42]) {
+      const res = await signIn(googleIdToken);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_request", message: "googleIdToken is required" });
     }
   });
 });

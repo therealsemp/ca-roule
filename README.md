@@ -15,13 +15,14 @@ Requires Node.js 24+.
 cd server
 npm install
 npm run db:migrate                 # create the local D1 database (stored in server/.wrangler/)
-npm run admin -- create-user julien@example.com Julien   # prints the user's token once
+npm run admin -- create-user camille@example.com Camille   # declares the cyclist's Google address
 npm run dev                        # http://localhost:8787
 ```
 
 Replay a ride (from the repository root, in another terminal):
 
 ```sh
+npm run admin -- create-token camille@example.com   # in server/, prints a token once
 CAROULE_TOKEN=<token> node tools/replay-gpx.ts tools/sample.gpx --speed 20
 ```
 
@@ -52,6 +53,10 @@ cd android
 Install on a phone: copy `app-debug.apk` to the phone and open it (allow installs from unknown sources), or
 `adb install app/build/outputs/apk/debug/app-debug.apk` with USB debugging enabled.
 
-In the app, enter the server URL and the token printed by `npm run admin -- create-user`, tap "Test connection", then
-"Save". The phone must reach the server: a deployed Worker, or `wrangler dev --ip 0.0.0.0` on the local network (debug
-builds allow plain HTTP).
+Sign-in with Google needs a Google Cloud project and its client IDs in `server/wrangler.jsonc` and
+`android/gradle.properties`: see [docs/google-cloud-setup.md](docs/google-cloud-setup.md). In the app, "Se connecter
+avec Google" with an address declared by `npm run admin -- create-user`.
+
+The server address is fixed at build time: `http://localhost:8787` by default (the emulator reaches the local
+server through `adb reverse`, set by `tools/emulator.sh`), or `./gradlew -PserverUrl=https://… assembleDebug`
+(debug builds allow plain HTTP).

@@ -2,27 +2,28 @@ package app.caroule
 
 import android.app.Application
 import app.caroule.adapter.outbound.AndroidSmsSender
+import app.caroule.adapter.outbound.SharedPreferencesAccountStore
 import app.caroule.adapter.outbound.FileTrackPointPacketQueue
 import app.caroule.adapter.outbound.HttpCaRouleApi
 import app.caroule.adapter.outbound.SharedPreferencesRideInProgressStore
 import app.caroule.adapter.outbound.SharedPreferencesContactStore
-import app.caroule.adapter.outbound.SharedPreferencesSettingsStore
 import app.caroule.domain.model.Contact
 import app.caroule.domain.model.RideStatus
+import app.caroule.domain.port.AccountStore
 import app.caroule.domain.port.RideInProgressStore
 import app.caroule.domain.port.CaRouleApi
 import app.caroule.domain.port.ContactStore
-import app.caroule.domain.port.SettingsStore
 import app.caroule.domain.port.TrackPointPacketQueue
 import app.caroule.domain.service.TrackPointPacketSender
 import app.caroule.domain.usecase.AddContactUseCase
-import app.caroule.domain.usecase.ConfigureServerUseCase
+import app.caroule.domain.usecase.CheckSignInUseCase
 import app.caroule.domain.usecase.NotifyContactsAtStartUseCase
 import app.caroule.domain.usecase.RecordTrackPointUseCase
 import app.caroule.domain.usecase.RemoveContactUseCase
 import app.caroule.domain.usecase.ReportRideProblemUseCase
 import app.caroule.domain.usecase.ResumeRideUseCase
 import app.caroule.domain.usecase.SendTrackPointsUseCase
+import app.caroule.domain.usecase.SignInWithGoogleUseCase
 import app.caroule.domain.usecase.StartRideUseCase
 import app.caroule.domain.usecase.StopRideUseCase
 import java.io.File
@@ -38,7 +39,7 @@ class CaRouleApp : Application() {
 
     // --- Outbound adapters -----------------------------------------------------------------
 
-    private val settingsStore: SettingsStore by lazy { SharedPreferencesSettingsStore(this) }
+    private val accountStore: AccountStore by lazy { SharedPreferencesAccountStore(this) }
 
     /** The contacts that may be notified at start (US20). */
     private val contactStore: ContactStore by lazy { SharedPreferencesContactStore(this) }
@@ -49,7 +50,7 @@ class CaRouleApp : Application() {
             .callTimeout(20, TimeUnit.SECONDS)
             .build()
     }
-    private val caRouleApi: CaRouleApi by lazy { HttpCaRouleApi(settingsStore::load, okHttpClient) }
+    private val caRouleApi: CaRouleApi by lazy { HttpCaRouleApi(BuildConfig.SERVER_URL, { accountStore.load()?.token }, okHttpClient) }
     private val trackPointPacketQueue: TrackPointPacketQueue by lazy { FileTrackPointPacketQueue(File(filesDir, "packets")) }
     private val rideInProgressStore: RideInProgressStore by lazy { SharedPreferencesRideInProgressStore(this) }
 
@@ -67,18 +68,17 @@ class CaRouleApp : Application() {
     private val trackPointPacketSender by lazy { TrackPointPacketSender(caRouleApi, trackPointPacketQueue, rideInProgressStore) }
 
     val startRideUseCase by lazy {
-        StartRideUseCase(caRouleApi, trackPointPacketQueue, rideInProgressStore, settingsStore, mutableRideStatusFlow, rideMutex)
+        StartRideUseCase(caRouleApi, trackPointPacketQueue, rideInProgressStore, mutableRideStatusFlow, rideMutex)
     }
     val resumeRideUseCase by lazy { ResumeRideUseCase(trackPointPacketQueue, rideInProgressStore, mutableRideStatusFlow) }
     val recordTrackPointUseCase by lazy { RecordTrackPointUseCase(rideInProgressStore, mutableRideStatusFlow) }
     val sendTrackPointsUseCase by lazy {
-        SendTrackPointsUseCase(trackPointPacketSender, trackPointPacketQueue, settingsStore, mutableRideStatusFlow, rideMutex)
+        SendTrackPointsUseCase(trackPointPacketSender, trackPointPacketQueue, mutableRideStatusFlow, rideMutex)
     }
     val stopRideUseCase by lazy { StopRideUseCase(caRouleApi, rideInProgressStore, trackPointPacketSender, mutableRideStatusFlow, rideMutex) }
     val reportRideProblemUseCase by lazy { ReportRideProblemUseCase(mutableRideStatusFlow) }
-    val configureServerUseCase by lazy {
-        ConfigureServerUseCase(settingsStore, { candidate -> HttpCaRouleApi({ candidate }, okHttpClient) }, mutableRideStatusFlow)
-    }
+    val checkSignInUseCase by lazy { CheckSignInUseCase(caRouleApi, accountStore, rideStatusFlow) }
+    val signInWithGoogleUseCase by lazy { SignInWithGoogleUseCase(caRouleApi, accountStore, mutableRideStatusFlow) }
 
     /** The contacts that may be notified at start, published by the use cases that change them. */
     private val mutableContactListFlow by lazy { MutableStateFlow(contactStore.list()) }

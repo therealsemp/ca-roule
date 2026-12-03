@@ -2,7 +2,7 @@
 
 export interface User {
   id: number;
-  /** Identifies the user (admin commands, future Google sign-in). */
+  /** Identifies the user (admin commands, Google sign-in); stored lower-cased. */
   email: string;
   /** Shown to followers. */
   firstName: string;

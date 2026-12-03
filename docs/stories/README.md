@@ -10,7 +10,7 @@ Everything that touches the infrastructure is tested before the first deployment
 2. [US20 — Notify my contacts by SMS at start](20-notify-my-contacts-by-sms.md) — done
 3. [US10 — Forgotten or interrupted ride](10-forgotten-or-interrupted-ride.md) and
    [US13 — Automatic purge](13-automatic-purge.md) (same Cron Trigger) — done
-4. [US14 — Sign in with Google](14-sign-in-with-google.md)
+4. [US14 — Sign in with Google](14-sign-in-with-google.md) — done
 5. First deployment to Cloudflare and [US18 — Install the app from the website](18-install-the-app-from-the-website.md)
 6. [US2 — Be tracked continuously](02-be-tracked-continuously.md): check on a real 5-hour ride
 7. [US22 — Resume after a crash](22-resume-after-a-crash.md) (place to confirm)
@@ -24,13 +24,13 @@ Everything that touches the infrastructure is tested before the first deployment
 - [US1 — Start a ride](01-start-a-ride.md) — done
 - [US2 — Be tracked continuously](02-be-tracked-continuously.md) — built, to check on a 5-hour ride
 - [US3 — Stop a ride](03-stop-a-ride.md) — done
-- [US4 — Configure the app](04-configure-the-app.md) — done
+- [US4 — Configure the app](04-configure-the-app.md) — done, replaced by US14
 - [US5 — Share the link on the fly](05-share-the-link-on-the-fly.md) — done
 - [US20 — Notify my contacts by SMS at start](20-notify-my-contacts-by-sms.md) — done
 - [US10 — Forgotten or interrupted ride](10-forgotten-or-interrupted-ride.md) — done
 - [US17 — First position sent at once](17-first-position-sent-at-once.md) — done
 - [US22 — Resume after a crash](22-resume-after-a-crash.md) — not started
-- [US14 — Sign in with Google](14-sign-in-with-google.md) — not started
+- [US14 — Sign in with Google](14-sign-in-with-google.md) — done
 - [US18 — Install the app from the website](18-install-the-app-from-the-website.md) — not started
 - [US19 — Update the app](19-update-the-app.md) — not started
 

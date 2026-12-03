@@ -5,7 +5,7 @@
 #   tools/emulator.sh            build, install, start
 #   tools/emulator.sh --no-build install the last build and start
 #
-# In the app settings, the server URL is http://localhost:8787 (adb reverse; 10.0.2.2 does not reach WSL).
+# Debug builds call http://localhost:8787 (adb reverse; 10.0.2.2 does not reach WSL).
 set -euo pipefail
 
 ADB="${ADB:-$(ls /mnt/c/Users/*/AppData/Local/Android/Sdk/platform-tools/adb.exe 2>/dev/null | head -1)}"

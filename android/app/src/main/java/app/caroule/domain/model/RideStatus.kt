@@ -55,8 +55,8 @@ data class RideStatus(
 
     fun problemReported(problem: RideProblem) = copy(problem = problem)
 
-    /** New server settings: a refused token is no longer the problem. */
-    fun settingsChanged() = if (problem == RideProblem.TokenRejected) copy(problem = null) else this
+    /** The cyclist signed in again: a refused token is no longer the problem. */
+    fun signedIn() = if (problem == RideProblem.TokenRejected) copy(problem = null) else this
 }
 
 /**
@@ -77,8 +77,8 @@ sealed interface RideProblem {
     data class StartFailed(val cause: String?) : RideProblem
 
     /**
-     * The server refused the token. No ride is started; during a ride, packets stay queued and nothing is sent
-     * until the settings are changed.
+     * The server refused the token. No ride is started; during a ride, packets stay queued and are retried at each
+     * send, like without network.
      */
     data object TokenRejected : RideProblem
 

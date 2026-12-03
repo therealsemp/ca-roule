@@ -1,12 +1,15 @@
 // Admin commands for users and their API tokens.
 //
 //   npm run admin -- create-user <email> <first name> [--remote]
-//   npm run admin -- rotate-token <email> [--remote]
+//   npm run admin -- revoke-tokens <email> [--remote]
+//   npm run admin -- create-token <email> [--remote]
 //   npm run admin -- list-users [--remote]
 //
 // Without --remote, commands act on the local D1 database used by `wrangler dev`.
-// A token is printed once and only its SHA-256 hash is stored.
-// rotate-token revokes all the user's tokens and issues a new one (e.g. after losing a phone).
+// create-user only declares the cyclist's Google address: the app gets its token by signing in with Google (US14).
+// revoke-tokens signs the user out of all their phones (e.g. after losing one): they sign in with Google again.
+// create-token prints a new token once (only its SHA-256 hash is stored), for the developer's scripts
+// (tools/replay-gpx.ts); the app never needs one.
 import { execFileSync } from "node:child_process";
 import { randomToken, sha256Hex } from "../src/lib/crypto.ts";
 
@@ -36,7 +39,8 @@ function execute(query: string): D1Result {
 
 function usage(): never {
   console.error("Usage: npm run admin -- create-user <email> <first name> [--remote]");
-  console.error("       npm run admin -- rotate-token <email> [--remote]");
+  console.error("       npm run admin -- revoke-tokens <email> [--remote]");
+  console.error("       npm run admin -- create-token <email> [--remote]");
   console.error("       npm run admin -- list-users [--remote]");
   process.exit(1);
 }
@@ -52,19 +56,6 @@ function requireEmail(): string {
   return email;
 }
 
-/** Generates a token, returning it with the SQL that stores its hash for the user `userIdSql` (an SQL expression). */
-async function newToken(userIdSql: string): Promise<{ token: string; insert: string }> {
-  const token = randomToken(32);
-  return {
-    token,
-    insert: `INSERT INTO token (token_hash, user_id, created_at) VALUES (${sql(await sha256Hex(token))}, ${userIdSql}, ${Date.now()})`,
-  };
-}
-
-function printNewToken(email: string, token: string): void {
-  console.log(`Token for ${email} (shown only once, enter it in the app):\n\n  ${token}\n`);
-}
-
 const findUserId = (email: string) => execute(`SELECT id FROM user WHERE email = ${sql(email)}`).results[0]?.id;
 
 switch (command) {
@@ -72,24 +63,31 @@ switch (command) {
     const email = requireEmail();
     const firstName = params.slice(1).join(" ").trim();
     if (!firstName) usage();
-    if (findUserId(email) !== undefined) fail(`User ${email} already exists. Use rotate-token to issue a new token.`);
+    if (findUserId(email) !== undefined) fail(`User ${email} already exists.`);
 
-    const { token, insert } = await newToken(`(SELECT id FROM user WHERE email = ${sql(email)})`);
-    execute(
-      `INSERT INTO user (email, first_name, created_at) VALUES (${sql(email)}, ${sql(firstName)}, ${Date.now()}); ${insert};`,
-    );
-    printNewToken(email, token);
+    execute(`INSERT INTO user (email, first_name, created_at) VALUES (${sql(email)}, ${sql(firstName)}, ${Date.now()})`);
+    console.log(`User ${email} created. They sign in to the app with this Google account.`);
     break;
   }
-  case "rotate-token": {
+  case "revoke-tokens": {
     const email = requireEmail();
     const userId = findUserId(email);
     if (userId === undefined) fail(`User ${email} not found.`);
 
-    const { token, insert } = await newToken(String(Number(userId)));
-    execute(`DELETE FROM token WHERE user_id = ${Number(userId)}; ${insert};`);
-    console.log("The previous tokens no longer work.");
-    printNewToken(email, token);
+    execute(`DELETE FROM token WHERE user_id = ${Number(userId)}`);
+    console.log(`The tokens of ${email} no longer work: the app asks to sign in with Google again.`);
+    break;
+  }
+  case "create-token": {
+    const email = requireEmail();
+    const userId = findUserId(email);
+    if (userId === undefined) fail(`User ${email} not found.`);
+
+    const token = randomToken(32);
+    execute(
+      `INSERT INTO token (token_hash, user_id, created_at) VALUES (${sql(await sha256Hex(token))}, ${Number(userId)}, ${Date.now()})`,
+    );
+    console.log(`Token for ${email} (shown only once):\n\n  ${token}\n`);
     break;
   }
   case "list-users": {

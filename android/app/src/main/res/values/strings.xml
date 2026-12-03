@@ -12,7 +12,8 @@
     <string name="tracking_start_and_notify_one">Démarrer et prévenir %s</string>
     <string name="tracking_start_and_notify_many">Démarrer et prévenir %d proches</string>
     <string name="tracking_starting">Démarrage…</string>
-    <string name="tracking_settings_button">Réglages</string>
+    <!-- Spoken by the spinner shown at launch while the server checks the token (US14) -->
+    <string name="tracking_checking_sign_in">Vérification de la connexion</string>
 
     <!-- Home: contacts to notify by SMS at start (US20) -->
     <string name="tracking_contacts_title">Prévenir au départ</string>
@@ -65,10 +66,10 @@
     <!-- Problems (RideProblem); %s is the technical cause -->
     <string name="tracking_problem_start_failed">Impossible de démarrer la sortie : %s</string>
     <string name="tracking_problem_stop_failed">Sortie arrêtée, mais le serveur n\'a pas pu être joint : %s</string>
-    <string name="tracking_problem_token_rejected">Le serveur a refusé ton jeton. Mets-le à jour dans les réglages.</string>
+    <string name="tracking_problem_token_rejected">Le serveur ne te reconnaît plus. Reconnecte-toi avec Google.</string>
+    <string name="tracking_token_rejected_sign_in">Se reconnecter</string>
     <string name="tracking_token_rejected_title">Jeton refusé</string>
-    <string name="tracking_token_rejected_text">Rien n\'est envoyé tant qu\'il n\'est pas mis à jour</string>
-    <string name="tracking_token_rejected_open_settings">Ouvrir les réglages</string>
+    <string name="tracking_token_rejected_text">Les positions restent sur le téléphone</string>
     <string name="tracking_problem_location_permission">La localisation est nécessaire pour suivre la sortie.</string>
 
     <!-- Figures (French formats, as on the tracking page). %s is a number already formatted with a decimal comma. -->
@@ -82,18 +83,16 @@
     <string name="tracking_format_age">il y a %s</string>
     <string name="tracking_format_none">–</string>
 
-    <!-- Settings screen -->
-    <string name="settings_title">Réglages</string>
-    <string name="settings_back">Retour</string>
-    <string name="settings_server_url">Adresse du serveur</string>
-    <string name="settings_token">Jeton personnel</string>
-    <string name="settings_test">Tester</string>
-    <string name="settings_save">Enregistrer</string>
-    <string name="settings_checking">Vérification en cours…</string>
-    <string name="settings_connected_as">Connecté en tant que %s</string>
-    <string name="settings_connection_failed">Échec de la connexion : %s</string>
-    <string name="settings_token_rejected">Jeton refusé par le serveur</string>
-    <string name="settings_invalid_url">Adresse du serveur invalide</string>
+    <!-- Sign-in screen (US14) -->
+    <string name="signin_title">Ça roule</string>
+    <string name="signin_text">Connecte-toi avec ton compte Google pour partager tes sorties.</string>
+    <string name="signin_button">Se connecter avec Google</string>
+    <string name="signin_signing_in">Connexion…</string>
+    <!-- %s: the Google address the cyclist chose -->
+    <string name="signin_unknown_email">L\'adresse %s n\'est pas inscrite. Demande à l\'administrateur de l\'ajouter.</string>
+    <string name="signin_no_google_account">Aucun compte Google disponible sur ce téléphone. Ajoute ton compte dans les paramètres d\'Android.</string>
+    <!-- %s: the technical cause -->
+    <string name="signin_failed">Connexion impossible : %s</string>
 
     <!-- Notification -->
     <string name="notification_channel">Suivi de sortie</string>

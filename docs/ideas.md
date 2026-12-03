@@ -7,3 +7,6 @@ is decided.
   "Tout va bien, je suis là : <lien>", with the link to the current position.
 - **History of the "tout va bien" messages on the tracking map**: markers where and when the cyclist said
   everything was fine.
+- **One token per phone, named**: store the phone's model (or a name) with each API token, so that `list-users`
+  shows which phones are signed in and a lost phone's token can be revoked alone. Today a user may already have
+  several tokens (one per phone), but they cannot be told apart.

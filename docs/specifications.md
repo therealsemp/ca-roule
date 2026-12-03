@@ -80,14 +80,19 @@ decided.
   buttons; a failure (with the reason) stays longer and points to the manual share. No retry. The contacts
   stay on the phone: the server knows nothing of them.
 - The token is stored encrypted on the phone.
-- Settings are saved only after a successful connection check with the server; the cyclist's first name
-  returned by the server is kept for the home screen.
-- A token refused by the server (HTTP 401) is never shown as a network problem: "Jeton refusé" with a button to
-  the settings, on the home screen (no ride is started) and during a ride (also in the notification).
-- During a ride with a refused token, packets stay on the phone and are not resent until the settings are
-  saved again; then they are sent in order.
+- The app is usable only once signed in with Google (US14): without an account on the phone, it opens on the
+  sign-in screen, and no ride can be started. There are no settings: the server address is fixed when the app is
+  built, and there is no sign-out.
+- Only the e-mail addresses declared by the admin can sign in; another address gets a clear error naming it.
+- At launch, with an account on the phone, the home screen waits behind a spinner (same background, logo and
+  greeting) while the server checks the token, which also refreshes the first name. A refused token leads to the
+  sign-in screen. If the server cannot be reached (within 10 s), the home screen shows anyway: starting a ride
+  will tell. During a ride, the token is not checked.
+- A token refused by the server (HTTP 401) is never shown as a network problem: "Jeton refusé". At start (no ride
+  is started), with a "Se reconnecter" button to the sign-in screen; during a ride (also in the notification),
+  without a button: packets stay on the phone and are retried at each send, like without network.
 - While an action waits for the server, its buttons are locked and the wait is shown where the result will
-  appear (e.g. "Vérification en cours…" in the box that then shows "Connecté en tant que …").
+  appear (e.g. "Démarrage…" on the start button).
 - Problems are reported by the tracking logic as types; the screens turn them into texts.
 
 ## Design
@@ -97,6 +102,8 @@ decided.
 - Logo: the heart-shaped GPS trace (`docs/design/icon.svg`), never the former trace with a pin, on every
   screen that shows a logo, including the splash screen.
 - Launcher icon: the heart, centred in the launcher's shape, with no border of its own.
+- "Se connecter avec Google" button: the app's violet button, with Google's four-colour G in a white disc on
+  the left (not Google's official white or dark button).
 - Home screen title: "Ça roule," in the main text colour (white in dark mode), then the cyclist's first name
   and "?" in violet, a little smaller; "Ça roule ?" alone if the first name is unknown.
 - Home screen illustration: a light rising between two mountains, and a fine, realistic cyclist silhouette

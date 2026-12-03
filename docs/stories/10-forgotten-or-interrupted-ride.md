@@ -9,7 +9,7 @@ As a cyclist, if I forget to stop the ride or if my phone shuts down, I want it 
 ## Acceptance criteria
 
 - Interrupted (phone off or out of network): after 2 hours without any point, the tracking page shows "Suivi de
-  Julien interrompu" and "Suivi interrompu, dernière position à 11 h 42", distinct from a finished ride. It is
+  Camille interrompu" and "Suivi interrompu, dernière position à 11 h 42", distinct from a finished ride. It is
   computed by the page, nothing is stored: if points come back, the ride is live again and no point is lost.
 - Forgotten (the phone keeps sending from home): a ride still in progress 12 hours after its start is ended by
   the server, at the time its last packet was received (its start if none), and shown as a normal finished ride.

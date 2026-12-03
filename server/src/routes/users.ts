@@ -7,5 +7,5 @@ export const userRoutes = new Hono<AppEnv>();
 
 userRoutes.use("*", requireUser);
 
-/** The current user. Used by the app's "Test connection" button to check the token. */
+/** The current user. Used by the app at launch to check its token and refresh the first name. */
 userRoutes.get("/me", (c) => c.json(c.get("user")));

@@ -47,7 +47,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -75,6 +74,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,7 +105,8 @@ internal const val SMS_FADE_MS = 500
 
 /**
  * Home screen (contacts to notify and start, US1 and US20) and ride screen (status, figures, SMS sent, stop and
- * share, US3, US5 and US20).
+ * share, US3, US5 and US20). While [checkingSignIn], the home screen waits for the server to check the token
+ * (US14): a spinner instead of the contacts and the start button.
  */
 @Composable
 fun TrackingScreen(
@@ -119,8 +121,10 @@ fun TrackingScreen(
     onAddContact: (PickedContact) -> Contact?,
     onRemoveContact: (Contact) -> Unit,
     onPermissionDenied: () -> Unit,
-    onEditSettings: () -> Unit,
+    /** Leads to the sign-in screen, when the server refused the token at start. */
+    onSignInAgain: () -> Unit,
     modifier: Modifier = Modifier,
+    checkingSignIn: Boolean = false,
 ) {
     val context = LocalContext.current
     val status by status.collectAsStateWithLifecycle()
@@ -148,6 +152,7 @@ fun TrackingScreen(
         Phase.IDLE, Phase.STARTING -> HomeContent(
             status = status,
             firstName = firstName,
+            checkingSignIn = checkingSignIn,
             contacts = { enabled ->
                 ContactsRow(
                     contacts = contacts,
@@ -170,14 +175,13 @@ fun TrackingScreen(
                 }.filterNot { hasPermission(context, it) }
                 if (missing.isEmpty()) start() else requestPermissions.launch(missing.toTypedArray())
             },
-            onEditSettings = onEditSettings,
+            onSignInAgain = onSignInAgain,
             modifier = modifier,
         )
         Phase.TRACKING, Phase.STOPPING -> RideContent(
             status = status,
             smsDeliveries = deliveries,
             onSmsDeliveriesSeen = onSmsDeliveriesSeen,
-            onEditSettings = onEditSettings,
             onStop = { TrackingService.stop(context) },
             onShare = { url -> shareLink(context, url) },
             modifier = modifier,
@@ -191,35 +195,20 @@ fun TrackingScreen(
 private fun HomeContent(
     status: RideStatus,
     firstName: String?,
+    checkingSignIn: Boolean,
     /** The contacts row, enabled or not. */
     contacts: @Composable (enabled: Boolean) -> Unit,
     /** The contacts selected, named on the start button. */
     notified: List<Contact>,
     onStart: () -> Unit,
-    onEditSettings: () -> Unit,
+    onSignInAgain: () -> Unit,
     modifier: Modifier,
 ) {
-    val starting = status.phase == Phase.STARTING
-    Box(
-        modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(0.45f to brand.background, 1f to brand.backgroundGlow)),
-    ) {
-        Hills(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(300.dp))
-
+    HomeBackground(modifier) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                IconButton(onClick = onEditSettings, enabled = !starting) {
-                    Icon(
-                        painterResource(R.drawable.ic_settings),
-                        contentDescription = stringResource(R.string.tracking_settings_button),
-                        tint = brand.muted,
-                    )
-                }
-            }
             // The title sits high; the free space goes between it and the start block, which stays near the thumb.
             Spacer(Modifier.weight(0.15f))
             Image(painterResource(R.drawable.logo_mark), contentDescription = null, modifier = Modifier.size(132.dp))
@@ -237,43 +226,78 @@ private fun HomeContent(
             }
             // A wide gap after the title, a narrow one between the contacts and the button: they go together.
             Spacer(Modifier.weight(0.65f).heightIn(min = 48.dp))
-            contacts(!starting)
-            Spacer(Modifier.height(16.dp))
-            status.problem?.let {
-                ProblemCard(it, onEditSettings)
-                Spacer(Modifier.height(16.dp))
-            }
-            Button(
-                onClick = onStart,
-                enabled = !starting,
-                shape = RoundedCornerShape(30.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = brand.violet,
-                    disabledContainerColor = brand.violet.copy(alpha = 0.6f),
-                    disabledContentColor = Color.White,
-                ),
-                modifier = Modifier.fillMaxWidth().height(60.dp),
-            ) {
-                if (starting) {
-                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(12.dp))
-                }
-                Text(
-                    when {
-                        starting -> stringResource(R.string.tracking_starting)
-                        notified.isEmpty() -> stringResource(R.string.tracking_start)
-                        notified.size == 1 -> stringResource(R.string.tracking_start_and_notify_one, notified.single().firstName)
-                        else -> stringResource(R.string.tracking_start_and_notify_many, notified.size)
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            if (checkingSignIn) {
+                val checking = stringResource(R.string.tracking_checking_sign_in)
+                CircularProgressIndicator(
+                    color = brand.violet,
+                    strokeWidth = 3.dp,
+                    modifier = Modifier.size(36.dp).semantics { contentDescription = checking },
                 )
+            } else {
+                HomeActions(status, contacts, notified, onStart, onSignInAgain)
             }
             // The free space goes below the button, then the hills keep their own room.
             Spacer(Modifier.weight(0.3f))
             Spacer(Modifier.height(170.dp))
         }
+    }
+}
+
+/** The contacts to notify, the problem of the last start if any, and the start button. */
+@Composable
+private fun HomeActions(
+    status: RideStatus,
+    contacts: @Composable (enabled: Boolean) -> Unit,
+    notified: List<Contact>,
+    onStart: () -> Unit,
+    onSignInAgain: () -> Unit,
+) {
+    val starting = status.phase == Phase.STARTING
+    contacts(!starting)
+    Spacer(Modifier.height(16.dp))
+    status.problem?.let {
+        ProblemCard(it, onSignInAgain)
+        Spacer(Modifier.height(16.dp))
+    }
+    Button(
+        onClick = onStart,
+        enabled = !starting,
+        shape = RoundedCornerShape(30.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = brand.violet,
+            disabledContainerColor = brand.violet.copy(alpha = 0.6f),
+            disabledContentColor = Color.White,
+        ),
+        modifier = Modifier.fillMaxWidth().height(60.dp),
+    ) {
+        if (starting) {
+            CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(12.dp))
+        }
+        Text(
+            when {
+                starting -> stringResource(R.string.tracking_starting)
+                notified.isEmpty() -> stringResource(R.string.tracking_start)
+                notified.size == 1 -> stringResource(R.string.tracking_start_and_notify_one, notified.single().firstName)
+                else -> stringResource(R.string.tracking_start_and_notify_many, notified.size)
+            },
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** The background of the home screen, also behind the sign-in screen: a violet glow and the hills at the bottom. */
+@Composable
+internal fun HomeBackground(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(0.45f to brand.background, 1f to brand.backgroundGlow)),
+    ) {
+        Hills(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(300.dp))
+        content()
     }
 }
 
@@ -349,7 +373,6 @@ private fun RideContent(
     status: RideStatus,
     smsDeliveries: List<SmsDelivery>,
     onSmsDeliveriesSeen: () -> Unit,
-    onEditSettings: () -> Unit,
     onStop: () -> Unit,
     onShare: (String) -> Unit,
     modifier: Modifier,
@@ -387,10 +410,6 @@ private fun RideContent(
         PulseRing(Modifier.size(240.dp))
         Spacer(Modifier.height(28.dp))
         StatusPill(status, now)
-        if (status.problem == RideProblem.TokenRejected && !stopping) {
-            Spacer(Modifier.height(12.dp))
-            OpenSettingsButton(onEditSettings)
-        }
         Spacer(Modifier.weight(1f))
 
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
@@ -622,7 +641,7 @@ private fun VerticalDivider(height: Dp = 56.dp) {
 // --- Problems on the home screen ---------------------------------------------------------------
 
 @Composable
-private fun ProblemCard(problem: RideProblem, onEditSettings: () -> Unit) {
+private fun ProblemCard(problem: RideProblem, onSignInAgain: () -> Unit) {
     val text = when (problem) {
         RideProblem.TokenRejected -> stringResource(R.string.tracking_problem_token_rejected)
         is RideProblem.StartFailed -> stringResource(R.string.tracking_problem_start_failed, problem.cause.orEmpty())
@@ -642,18 +661,10 @@ private fun ProblemCard(problem: RideProblem, onEditSettings: () -> Unit) {
         }
         if (problem == RideProblem.TokenRejected) {
             Spacer(Modifier.height(10.dp))
-            OpenSettingsButton(onEditSettings)
+            OutlinedButton(onClick = onSignInAgain, shape = RoundedCornerShape(30.dp), border = BorderStroke(1.dp, brand.red)) {
+                Text(stringResource(R.string.tracking_token_rejected_sign_in), color = brand.red, style = MaterialTheme.typography.labelLarge)
+            }
         }
-    }
-}
-
-/** Leads to the settings to fix a refused token. */
-@Composable
-private fun OpenSettingsButton(onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, shape = RoundedCornerShape(30.dp), border = BorderStroke(1.dp, brand.red)) {
-        Icon(painterResource(R.drawable.ic_settings), contentDescription = null, tint = brand.red, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.tracking_token_rejected_open_settings), color = brand.red, style = MaterialTheme.typography.labelLarge)
     }
 }
 

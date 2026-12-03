@@ -55,7 +55,8 @@ class TrackingScreenTest {
     private val paul = Contact("2", "Paul", "+33600000002", null)
     private var contacts by mutableStateOf(listOf(marie, paul))
     private var removed: Contact? = null
-    private var settingsOpened = false
+    private var signInAgainAsked = false
+    private var checkingSignIn by mutableStateOf(false)
 
     private fun text(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
     private fun plural(id: Int, n: Int) = compose.activity.resources.getQuantityString(id, n, n)
@@ -73,19 +74,30 @@ class TrackingScreenTest {
                     onAddContact = { null },
                     onRemoveContact = { removed = it },
                     onPermissionDenied = {},
-                    onEditSettings = { settingsOpened = true },
+                    onSignInAgain = { signInAgainAsked = true },
+                    checkingSignIn = checkingSignIn,
                 )
             }
         }
     }
 
     @Test
-    fun `home asks the cyclist by name and shows the start button and the settings`() {
+    fun `home asks the cyclist by name and shows the start button`() {
         compose.onNodeWithText(text(R.string.tracking_home_greeting)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.tracking_home_name, "Julien")).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.tracking_start)).assertIsDisplayed()
-        compose.onNodeWithContentDescription(text(R.string.tracking_settings_button)).performClick()
-        assertTrue(settingsOpened)
+    }
+
+    @Test
+    fun `while the server checks the token at launch, home shows a spinner instead of the contacts and the start button`() {
+        checkingSignIn = true
+        compose.onNodeWithText(text(R.string.tracking_home_name, "Julien")).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.tracking_checking_sign_in)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tracking_start)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.tracking_contacts_title)).assertDoesNotExist()
+
+        checkingSignIn = false
+        compose.onNodeWithText(text(R.string.tracking_start)).assertIsDisplayed()
     }
 
     @Test
@@ -195,11 +207,11 @@ class TrackingScreenTest {
     fun `while starting, the start button waits`() {
         status.value = RideStatus(Phase.STARTING)
         compose.onNodeWithText(text(R.string.tracking_starting)).assertIsDisplayed()
-        compose.onNodeWithContentDescription(text(R.string.tracking_settings_button)).assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Marie Dupont").assertIsNotEnabled()
     }
 
     @Test
-    fun `a ride in progress shows the figures and the stop button, without settings`() {
+    fun `a ride in progress shows the figures and the stop button`() {
         val stats = RideStats().add(TrackPoint(0, 45.00, 5.0, 5.0)).add(TrackPoint(720_000, 45.10, 5.0, 5.0))
         status.value = RideStatus(Phase.TRACKING, rideInProgress = RideInProgress("r1", "https://x/s/r1", 42), stats = stats)
 
@@ -209,7 +221,6 @@ class TrackingScreenTest {
         compose.onNodeWithText("55,6 km/h").assertIsDisplayed()
         compose.onNodeWithText(text(R.string.tracking_waiting_title)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.tracking_stop)).assertIsDisplayed()
-        compose.onNodeWithContentDescription(text(R.string.tracking_settings_button)).assertDoesNotExist()
     }
 
     @Test
@@ -244,11 +255,11 @@ class TrackingScreenTest {
     }
 
     @Test
-    fun `a refused token at start leads to the settings`() {
+    fun `a refused token at start leads to signing in again`() {
         status.value = RideStatus(problem = RideProblem.TokenRejected)
         compose.onNodeWithText(text(R.string.tracking_problem_token_rejected)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.tracking_token_rejected_open_settings)).performClick()
-        assertTrue(settingsOpened)
+        compose.onNodeWithText(text(R.string.tracking_token_rejected_sign_in)).performClick()
+        assertTrue(signInAgainAsked)
     }
 
     @Test
@@ -256,8 +267,7 @@ class TrackingScreenTest {
         status.value = RideStatus(Phase.TRACKING, pendingTrackPointPackets = 2, problem = RideProblem.TokenRejected)
         compose.onNodeWithText(text(R.string.tracking_token_rejected_title)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.tracking_offline_title)).assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.tracking_token_rejected_open_settings)).performClick()
-        assertTrue(settingsOpened)
+        compose.onNodeWithText(text(R.string.tracking_token_rejected_sign_in)).assertDoesNotExist()
     }
 
     @Test

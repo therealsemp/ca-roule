@@ -15,4 +15,4 @@ As a cyclist, I want to start a ride with a single button so that my loved ones 
   and starts nothing.
 - If the server cannot be reached at start, no ride is started and the app says so; the cyclist tries again. A ride
   is not started offline: without network there is no link to share anyway. A
-  refused token is shown as such, with a button to the settings (US4).
+  refused token is shown as such, with a button to sign in again (US14).

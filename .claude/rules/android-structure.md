@@ -9,19 +9,20 @@ Packages under `app.caroule`:
 
 ```
 domain/            the app's logic, plain Kotlin
-  model/           immutable data classes: TrackPoint, TrackPointPacket, RideInProgress, User, ServerSettings,
+  model/           immutable data classes: TrackPoint, TrackPointPacket, RideInProgress, User, Account,
                    RideStatus (the ride in progress, its figures and the problem to show, with its transitions:
                    rideStarted, sent, rideEnded…), RideStats, Contact, SmsDelivery
   port/            interfaces the domain needs from the outside (outbound ports): CaRouleApi, RideInProgressStore,
-                   TrackPointPacketQueue, SettingsStore, ContactStore, SmsSender
+                   TrackPointPacketQueue, AccountStore, ContactStore, SmsSender
   usecase/         an action triggered from outside (a screen, the tracking service), one class each, named
                    `<Action>UseCase`: StartRide, ResumeRide, RecordTrackPoint, SendTrackPoints, StopRide,
-                   ReportRideProblem, ConfigureServer, AddContact, RemoveContact, NotifyContactsAtStart
+                   ReportRideProblem, CheckSignIn, SignInWithGoogle, AddContact, RemoveContact,
+                   NotifyContactsAtStart
   service/         business logic shared by several use cases, never called from outside: TrackPointPacketSender
 adapter/
   inbound/         Android entry points that drive the use cases: TrackingService (GPS, timers, notification)
   outbound/        implementations of the ports, flat: HttpCaRouleApi, SharedPreferencesRideInProgressStore,
-                   SharedPreferencesSettingsStore, SharedPreferencesContactStore, FileTrackPointPacketQueue,
+                   SharedPreferencesAccountStore, SharedPreferencesContactStore, FileTrackPointPacketQueue,
                    AndroidSmsSender
 ui/                Compose screens and MainActivity; ui/theme/ the brand theme (colours of track.css, Manrope font).
                    An inbound adapter too, kept apart by Android convention
@@ -38,8 +39,8 @@ Dependency rules:
 - An outbound adapter implements a port and is named after its technology and the port: `<Tech><Port>`
   (`HttpCaRouleApi`, `FileTrackPointPacketQueue`, `SharedPreferencesRideInProgressStore`). Its DTOs and JSON details
   stay private to it.
-- State lives in the ports (the ride and its points in RideInProgressStore, a refused token in SettingsStore) or in
-  the published RideStatus, never in a use case: a use case keeps nothing between two calls. Inbound adapters
+- State lives in the ports (the ride and its points in RideInProgressStore, the signed-in account in
+  AccountStore) or in the published RideStatus, never in a use case: a use case keeps nothing between two calls. Inbound adapters
   drive the use cases and the UI observes the status. The domain reports problems as types (`RideProblem`), the
   UI turns them into texts.
 - `ui` never touches a port: it calls the use cases and observes the flows they publish, all taken from
@@ -57,6 +58,6 @@ Tests:
 Resources:
 - No user-facing text in Kotlin: every text is in `res/values/strings.xml` (`<plurals>` for counts), read with
   `stringResource`/`pluralStringResource` in Compose or `getString`/`getQuantityString` elsewhere.
-- Keys are `snake_case`, prefixed by where they are shown: `tracking_…`, `settings_…`, `notification_…`
+- Keys are `snake_case`, prefixed by where they are shown: `tracking_…`, `signin_…`, `notification_…`
   (`app_name` is the only exception). One key per place, even if the English text is the same elsewhere.
 - Group keys by screen in the file under a comment; comment any `%s`/`%d` whose meaning is not obvious.

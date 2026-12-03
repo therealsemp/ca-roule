@@ -42,11 +42,11 @@ class TrackingServiceTest {
     }
 
     @Test
-    fun `start without settings reports the problem and stops the service`() {
+    fun `start without being signed in reports the problem and stops the service`() {
         val service = startService(TrackingService.ACTION_START)
         idleUntil { caRouleApp.rideStatusFlow.value.problem != null }
 
-        assertEquals(RideStatus(problem = RideProblem.StartFailed("The app is not configured")), caRouleApp.rideStatusFlow.value)
+        assertEquals(RideStatus(problem = RideProblem.StartFailed("Not signed in")), caRouleApp.rideStatusFlow.value)
         assertTrue(shadowOf(service.get()).isStoppedBySelf)
     }
 

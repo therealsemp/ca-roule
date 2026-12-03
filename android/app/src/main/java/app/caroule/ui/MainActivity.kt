@@ -4,9 +4,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.caroule.CaRouleApp
@@ -21,30 +22,39 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             CaRouleTheme {
-                var editingSettings by remember { mutableStateOf(caRouleApp.configureServerUseCase.load() == null) }
-                if (editingSettings) {
-                    val initial = caRouleApp.configureServerUseCase.load()
-                    SettingsScreen(
-                        initial = initial,
-                        testConnection = caRouleApp.configureServerUseCase::check,
-                        onSave = { settings, firstName ->
-                            caRouleApp.configureServerUseCase.save(settings, firstName)
-                            editingSettings = false
+                // Checked once per launch (US14), not again when the screen rotates.
+                var signInChecked by rememberSaveable { mutableStateOf(false) }
+                var signedIn by rememberSaveable { mutableStateOf(false) }
+                var firstName by rememberSaveable { mutableStateOf(caRouleApp.checkSignInUseCase.load()?.user?.firstName) }
+                LaunchedEffect(Unit) {
+                    if (signInChecked) return@LaunchedEffect
+                    val account = caRouleApp.checkSignInUseCase.check()
+                    signedIn = account != null
+                    firstName = account?.user?.firstName
+                    signInChecked = true
+                }
+
+                if (signInChecked && !signedIn) {
+                    SignInScreen(
+                        pickGoogleAccount = { signInWithGoogle(this@MainActivity) },
+                        signIn = { googleIdToken ->
+                            firstName = caRouleApp.signInWithGoogleUseCase.signIn(googleIdToken).user.firstName
                         },
-                        onBack = if (initial != null) ({ editingSettings = false }) else null,
+                        onSignedIn = { signedIn = true },
                     )
                 } else {
                     val contacts by caRouleApp.contactListFlow.collectAsStateWithLifecycle()
                     TrackingScreen(
                         status = caRouleApp.rideStatusFlow,
-                        firstName = caRouleApp.configureServerUseCase.loadFirstName(),
+                        firstName = firstName,
                         contacts = contacts,
                         smsDeliveries = caRouleApp.notifyContactsAtStartUseCase.deliveries,
                         onSmsDeliveriesSeen = caRouleApp.notifyContactsAtStartUseCase::clearDeliveries,
                         onAddContact = { picked -> caRouleApp.addContactUseCase.add(picked.name, picked.phone, picked.photo) },
                         onRemoveContact = caRouleApp.removeContactUseCase::remove,
                         onPermissionDenied = { caRouleApp.reportRideProblemUseCase.report(RideProblem.LocationPermissionMissing) },
-                        onEditSettings = { editingSettings = true },
+                        onSignInAgain = { signedIn = false },
+                        checkingSignIn = !signInChecked,
                     )
                 }
             }

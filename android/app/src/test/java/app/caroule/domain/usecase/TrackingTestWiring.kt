@@ -1,16 +1,17 @@
 package app.caroule.domain.usecase
 
+import app.caroule.domain.model.Account
 import app.caroule.domain.model.RideInProgress
-import app.caroule.domain.model.ServerSettings
 import app.caroule.domain.model.TrackPoint
 import app.caroule.domain.model.TrackPointPacket
 import app.caroule.domain.model.RideStatus
 import app.caroule.domain.model.User
+import app.caroule.domain.port.AccountStore
 import app.caroule.domain.port.RideInProgressStore
 import app.caroule.domain.port.CaRouleApi
 import app.caroule.domain.port.SendResult
-import app.caroule.domain.port.SettingsStore
 import app.caroule.domain.port.TokenRejectedException
+import app.caroule.domain.port.UnknownEmailException
 import app.caroule.domain.port.TrackPointPacketQueue
 import app.caroule.domain.service.TrackPointPacketSender
 import java.io.IOException
@@ -18,13 +19,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 
 /**
- * The ride use cases wired to in-memory ports, as CaRouleApp wires them to the real adapters. A new wiring on the
- * same [caRouleApi], [rideInProgressStore] and [settingsStore] stands for the app after a restart.
+ * The use cases wired to in-memory ports, as CaRouleApp wires them to the real adapters. A new wiring on the same
+ * [caRouleApi], [rideInProgressStore] and [accountStore] stands for the app after a restart.
  */
 class TrackingTestWiring(
     val caRouleApi: FakeCaRouleApi = FakeCaRouleApi(),
     val rideInProgressStore: MemoryRideInProgressStore = MemoryRideInProgressStore(),
-    val settingsStore: MemorySettingsStore = MemorySettingsStore(),
+    val accountStore: MemoryAccountStore = MemoryAccountStore(),
     clock: () -> Long = { 0 },
 ) {
     val trackPointPacketQueue = MemoryTrackPointPacketQueue()
@@ -33,17 +34,16 @@ class TrackingTestWiring(
     private val trackPointPacketSender = TrackPointPacketSender(caRouleApi, trackPointPacketQueue, rideInProgressStore)
 
     val startRideUseCase =
-        StartRideUseCase(caRouleApi, trackPointPacketQueue, rideInProgressStore, settingsStore, rideStatusFlow, rideMutex)
+        StartRideUseCase(caRouleApi, trackPointPacketQueue, rideInProgressStore, rideStatusFlow, rideMutex)
     val resumeRideUseCase = ResumeRideUseCase(trackPointPacketQueue, rideInProgressStore, rideStatusFlow)
     val recordTrackPointUseCase = RecordTrackPointUseCase(rideInProgressStore, rideStatusFlow)
     val sendTrackPointsUseCase =
-        SendTrackPointsUseCase(trackPointPacketSender, trackPointPacketQueue, settingsStore, rideStatusFlow, rideMutex, clock)
+        SendTrackPointsUseCase(trackPointPacketSender, trackPointPacketQueue, rideStatusFlow, rideMutex, clock)
     val stopRideUseCase = StopRideUseCase(caRouleApi, rideInProgressStore, trackPointPacketSender, rideStatusFlow, rideMutex)
     val reportRideProblemUseCase = ReportRideProblemUseCase(rideStatusFlow)
 
-    /** The settings the server was asked about by [configureServerUseCase]. */
-    val checkedSettings = mutableListOf<ServerSettings>()
-    val configureServerUseCase = ConfigureServerUseCase(settingsStore, { checkedSettings += it; caRouleApi }, rideStatusFlow)
+    val checkSignInUseCase = CheckSignInUseCase(caRouleApi, accountStore, rideStatusFlow)
+    val signInWithGoogleUseCase = SignInWithGoogleUseCase(caRouleApi, accountStore, rideStatusFlow)
 
     val rideStatus get() = rideStatusFlow.value
 }
@@ -54,6 +54,9 @@ fun point(t: Long) = TrackPoint(t, 45.0, 5.0, 5.0)
 class FakeCaRouleApi : CaRouleApi {
     var online = true
     var tokenValid = true
+    /** The Google addresses the admin declared; the fake Google ID token is the address itself. */
+    var declaredEmails = setOf("test@example.com")
+    var meCalls = 0
     var reject = false
     var rideEnded = false
     var sendAttempts = 0
@@ -69,7 +72,18 @@ class FakeCaRouleApi : CaRouleApi {
         if (!tokenValid) throw TokenRejectedException("HTTP 401: unauthorized")
     }
 
-    override suspend fun me() = User(1, "test@example.com", "Test").also { checkOnline() }
+    override suspend fun signInWithGoogle(googleIdToken: String): Account {
+        if (!online) throw IOException("offline")
+        if (googleIdToken !in declaredEmails) throw UnknownEmailException("HTTP 403: unknown_email")
+        tokenValid = true
+        return Account("token-of-$googleIdToken", User(1, googleIdToken, "Test"))
+    }
+
+    override suspend fun me(): User {
+        meCalls++
+        checkOnline()
+        return User(1, "test@example.com", "Test")
+    }
 
     override suspend fun createRide(): RideInProgress {
         checkOnline()
@@ -122,19 +136,12 @@ class MemoryTrackPointPacketQueue : TrackPointPacketQueue {
     override fun clear() = packets.clear()
 }
 
-class MemorySettingsStore : SettingsStore {
-    private var settings: ServerSettings? = null
-    private var firstName: String? = null
-    private var tokenRejected = false
-    override fun load() = settings
-    override fun loadFirstName() = firstName
-    override fun save(settings: ServerSettings, firstName: String) {
-        this.settings = settings
-        this.firstName = firstName
-        tokenRejected = false
+class MemoryAccountStore(private var account: Account? = null) : AccountStore {
+    override fun load() = account
+    override fun save(account: Account) {
+        this.account = account
     }
-    override fun loadTokenRejected() = tokenRejected
-    override fun saveTokenRejected(rejected: Boolean) {
-        tokenRejected = rejected
+    override fun clear() {
+        account = null
     }
 }

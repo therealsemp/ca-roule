@@ -7,7 +7,6 @@ import app.caroule.domain.model.RideStatus.Phase
 import app.caroule.domain.model.moveFrom
 import app.caroule.domain.port.RideInProgressStore
 import app.caroule.domain.port.CaRouleApi
-import app.caroule.domain.port.SettingsStore
 import app.caroule.domain.port.TokenRejectedException
 import app.caroule.domain.port.TrackPointPacketQueue
 import java.io.IOException
@@ -21,7 +20,6 @@ class StartRideUseCase(
     private val caRouleApi: CaRouleApi,
     private val trackPointPacketQueue: TrackPointPacketQueue,
     private val rideInProgressStore: RideInProgressStore,
-    private val settingsStore: SettingsStore,
     private val rideStatusFlow: MutableStateFlow<RideStatus>,
     private val rideMutex: Mutex,
 ) {
@@ -41,8 +39,6 @@ class StartRideUseCase(
                 rideStatusFlow.update { it.startFailed(RideProblem.StartFailed(e.message)) }
                 return@withLock null
             }
-            // The server accepted the token: a refusal noted earlier no longer holds.
-            settingsStore.saveTokenRejected(false)
             trackPointPacketQueue.clear()
             rideInProgressStore.clear()
             rideInProgressStore.save(rideInProgress)

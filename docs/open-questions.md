@@ -55,6 +55,4 @@ Questions set aside while building the first simple version of the server. To be
 - [ ] Google developer verification: Android is rolling out a requirement that apps installed outside the store
   come from a verified developer (wider rollout announced for 2027; a free "limited distribution" account exists
   for small groups). Check before US18.
-- [ ] Before US14: an invitation link from the admin script (`https://…/connect#<token>`) that opens the app and
-  stores the token, for zero configuration without Google?
 - [ ] Testing against a local server from the phone is awkward with WSL: deploy the Worker to Cloudflare first?

@@ -5,8 +5,9 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.core.content.edit
-import app.caroule.domain.model.ServerSettings
-import app.caroule.domain.port.SettingsStore
+import app.caroule.domain.model.Account
+import app.caroule.domain.model.User
+import app.caroule.domain.port.AccountStore
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -14,41 +15,41 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * [SettingsStore] in SharedPreferences. The token is encrypted with an AES key kept in the
- * Android Keystore, so it is never stored in clear text on the phone.
+ * [AccountStore] in SharedPreferences. The token is encrypted with an AES key kept in the Android Keystore, so it
+ * is never stored in clear text on the phone.
  */
-class SharedPreferencesSettingsStore(context: Context) : SettingsStore {
-    private val sharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+class SharedPreferencesAccountStore(context: Context) : AccountStore {
+    private val sharedPreferences = context.getSharedPreferences("account", Context.MODE_PRIVATE)
 
-    override fun load(): ServerSettings? {
-        val url = sharedPreferences.getString(KEY_URL, null) ?: return null
+    override fun load(): Account? {
         val encrypted = sharedPreferences.getString(KEY_TOKEN, null) ?: return null
         val token = runCatching { TokenCipher.decrypt(encrypted) }.getOrNull() ?: return null
-        return ServerSettings(url, token)
+        val user = User(
+            sharedPreferences.getInt(KEY_USER_ID, 0),
+            sharedPreferences.getString(KEY_EMAIL, null) ?: return null,
+            sharedPreferences.getString(KEY_FIRST_NAME, null) ?: return null,
+        )
+        return Account(token, user)
     }
 
-    override fun loadFirstName(): String? = sharedPreferences.getString(KEY_FIRST_NAME, null)
-
-    override fun save(settings: ServerSettings, firstName: String) {
+    override fun save(account: Account) {
         sharedPreferences.edit(commit = true) {
-            putString(KEY_URL, settings.serverUrl.trim().trimEnd('/'))
-            putString(KEY_TOKEN, TokenCipher.encrypt(settings.token.trim()))
-            putString(KEY_FIRST_NAME, firstName)
-            remove(KEY_TOKEN_REJECTED)
+            putString(KEY_TOKEN, TokenCipher.encrypt(account.token))
+            putInt(KEY_USER_ID, account.user.id)
+            putString(KEY_EMAIL, account.user.email)
+            putString(KEY_FIRST_NAME, account.user.firstName)
         }
     }
 
-    override fun loadTokenRejected(): Boolean = sharedPreferences.getBoolean(KEY_TOKEN_REJECTED, false)
-
-    override fun saveTokenRejected(rejected: Boolean) {
-        sharedPreferences.edit { putBoolean(KEY_TOKEN_REJECTED, rejected) }
+    override fun clear() {
+        sharedPreferences.edit(commit = true) { clear() }
     }
 
     private companion object {
-        const val KEY_URL = "server_url"
         const val KEY_TOKEN = "token"
+        const val KEY_USER_ID = "user_id"
+        const val KEY_EMAIL = "email"
         const val KEY_FIRST_NAME = "first_name"
-        const val KEY_TOKEN_REJECTED = "token_rejected"
     }
 }
 

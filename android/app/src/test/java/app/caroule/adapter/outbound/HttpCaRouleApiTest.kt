@@ -1,12 +1,14 @@
 package app.caroule.adapter.outbound
 
+import app.caroule.domain.model.Account
 import app.caroule.domain.model.RideInProgress
 import app.caroule.domain.model.TrackPointPacket
-import app.caroule.domain.model.ServerSettings
 import app.caroule.domain.model.TrackPoint
 import app.caroule.domain.model.User
 import app.caroule.domain.port.SendResult
 import app.caroule.domain.port.TokenRejectedException
+import app.caroule.domain.port.UnknownEmailException
+import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -24,7 +26,7 @@ class HttpCaRouleApiTest {
     fun setUp() {
         mockWebServer.start()
         // Trailing slash on purpose: it must be ignored.
-        httpCaRouleApi = HttpCaRouleApi({ ServerSettings(mockWebServer.url("/").toString(), "secret") })
+        httpCaRouleApi = HttpCaRouleApi(mockWebServer.url("/").toString(), { "secret" })
     }
 
     @After
@@ -34,6 +36,49 @@ class HttpCaRouleApiTest {
 
     private fun respond(code: Int, body: String = "") =
         mockWebServer.enqueue(MockResponse.Builder().code(code).body(body).build())
+
+    @Test
+    fun `signInWithGoogle sends the Google ID token without any API token and returns the account`() = runTest {
+        respond(201, """{"token":"new-token","user":{"id":1,"email":"julien@example.com","firstName":"Julien"}}""")
+        assertEquals(Account("new-token", User(1, "julien@example.com", "Julien")), HttpCaRouleApi(mockWebServer.url("/").toString(), { null }).signInWithGoogle("google-jwt"))
+        val request = mockWebServer.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/auth/google", request.target)
+        assertEquals("""{"googleIdToken":"google-jwt"}""", request.body?.utf8())
+        assertEquals(null, request.headers["Authorization"])
+    }
+
+    @Test
+    fun `signInWithGoogle reports an address the admin did not declare`() = runTest {
+        respond(403, """{"error":"unknown_email"}""")
+        try {
+            httpCaRouleApi.signInWithGoogle("google-jwt")
+            fail("expected UnknownEmailException")
+        } catch (_: UnknownEmailException) {
+        }
+    }
+
+    @Test
+    fun `signInWithGoogle reports a refused Google ID token as an error, not as a refused API token`() = runTest {
+        respond(401, """{"error":"invalid_google_id_token"}""")
+        try {
+            httpCaRouleApi.signInWithGoogle("google-jwt")
+            fail("expected HttpException")
+        } catch (e: HttpException) {
+            assertEquals(401, e.status)
+        }
+    }
+
+    @Test
+    fun `calls that need the API token fail when not signed in`() = runTest {
+        try {
+            HttpCaRouleApi(mockWebServer.url("/").toString(), { null }).createRide()
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertEquals("Not signed in", e.message)
+        }
+        assertEquals(0, mockWebServer.requestCount)
+    }
 
     @Test
     fun `me sends the bearer token`() = runTest {

@@ -11,6 +11,9 @@
     "run_worker_first": ["/api/*", "/s/*"]
   },
   // Scheduled jobs (src/jobs/, run by `scheduled` in src/index.ts): end forgotten rides, delete old ones. Twice a day, at 3:00 and 15:00 UTC.
+  // Client ID of the "Web" OAuth client of the Google Cloud project (docs/google-cloud-setup.md): the audience of
+  // the Google ID tokens the app sends to sign in (US14). Not a secret.
+  "vars": { "GOOGLE_CLIENT_ID": "755374520809-dk4rmqscv8mict18ut86i457n85qm4jr.apps.googleusercontent.com" },
   "triggers": { "crons": ["0 3,15 * * *"] },
   "d1_databases": [
     {
