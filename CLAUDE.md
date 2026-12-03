@@ -26,7 +26,7 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
 
 - Hono on Cloudflare Workers, D1 (SQLite). Run commands from `server/`.
 - Layout: `src/index.ts` assembles the app; `src/models.ts` holds the domain types (plain interfaces, no classes);
-  `src/routes/` one file per URL resource (`users.ts`, `rides.ts`; `tracking.ts` for the public page);
+  `src/routes/` one file per URL resource (`users.ts`, `rides.ts`; `tracking.ts` for the public page, `app.ts` for the app's download page);
   `src/jobs/` the jobs run by the Cron Trigger, one file per job named after what it does (`purge-old-rides.ts`),
   called from `scheduled` in `src/index.ts`;
   `src/middleware/`; `src/repositories/` the SQL, one file per table, mapping snake_case rows to camelCase models;
@@ -43,7 +43,9 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
 - The repository is public and reusable: nothing specific to one instance (IDs, addresses, domains) is committed.
   Those values live in `caroule.properties` at the root (not committed), written by `node tools/setup.ts` (the
   single, re-runnable setup of an instance) and read by `tools/deploy.ts` and the Android build;
-  `server/.dev.vars` for `npm run dev`.
+  `server/.dev.vars` for `npm run dev`. `caroule.properties` also holds the release signing key (its keystore in
+  base64). `tools/deploy.ts` builds
+  the release APK into `server/public/app/` (not committed), served by the download page `/app`.
 - Design rule: the server stores and serves raw packets, the tracking page (`server/public/`) computes the stats. Stats logic lives in `public/stats.js` and is unit-tested.
 - Timestamps are epoch milliseconds everywhere. User tokens are stored as SHA-256 hashes only.
 - Admin: `npm run admin -- create-user <email> <first name>|revoke-tokens <email>|create-token <email>|list-users`

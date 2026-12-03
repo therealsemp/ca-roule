@@ -14,12 +14,18 @@ export interface CarouleProperties {
   cloudflareAccountId: string;
   /** Address of the deployed server, built into the release app; found by the deployment. */
   serverUrl: string;
+  /** Keystore (PKCS12) of the key that signs the release app, base64-encoded. */
+  androidKeystoreBase64: string;
+  /** Password of that keystore and of its key. */
+  androidKeystorePassword: string;
 }
 
 const KEYS: Record<keyof CarouleProperties, string> = {
   googleWebClientId: "google.webClientId",
   cloudflareAccountId: "cloudflare.accountId",
   serverUrl: "server.url",
+  androidKeystoreBase64: "android.keystoreBase64",
+  androidKeystorePassword: "android.keystorePassword",
 };
 
 /** The properties; empty values for those not set yet. */
@@ -35,6 +41,8 @@ export function readProperties(): CarouleProperties {
     googleWebClientId: values.get(KEYS.googleWebClientId) ?? "",
     cloudflareAccountId: values.get(KEYS.cloudflareAccountId) ?? "",
     serverUrl: values.get(KEYS.serverUrl) ?? "",
+    androidKeystoreBase64: values.get(KEYS.androidKeystoreBase64) ?? "",
+    androidKeystorePassword: values.get(KEYS.androidKeystorePassword) ?? "",
   };
 }
 
@@ -43,7 +51,7 @@ export function updateProperties(changes: Partial<CarouleProperties>): CaroulePr
   const properties = { ...readProperties(), ...changes };
   writeFileSync(
     PROPERTIES_FILE,
-    `# Configuration of this instance of Ça roule, written by \`node tools/setup.ts\`. Not committed.
+    `# Configuration of this instance of Ça roule, written by \`node tools/setup.ts\`. Not committed: back it up.
 
 # Client ID of the "Web" OAuth client of the Google Cloud project (docs/setup/google-cloud.md).
 ${KEYS.googleWebClientId}=${properties.googleWebClientId}
@@ -53,6 +61,11 @@ ${KEYS.cloudflareAccountId}=${properties.cloudflareAccountId}
 
 # Address of the deployed server, built into the release app. Found by the deployment.
 ${KEYS.serverUrl}=${properties.serverUrl}
+
+# Key that signs the release app (the APK of the download page): its keystore, base64-encoded, and its password.
+# Back up this file: an app signed with another key cannot update the installed one.
+${KEYS.androidKeystoreBase64}=${properties.androidKeystoreBase64}
+${KEYS.androidKeystorePassword}=${properties.androidKeystorePassword}
 `,
   );
   return properties;

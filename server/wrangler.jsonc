@@ -8,7 +8,7 @@
     "directory": "./public",
     "binding": "ASSETS",
     "html_handling": "none",
-    "run_worker_first": ["/api/*", "/s/*"]
+    "run_worker_first": ["/api/*", "/s/*", "/app"]
   },
   // Client ID of the "Web" OAuth client of the Google Cloud project (docs/setup/google-cloud.md): the audience of
   // the Google ID tokens the app sends to sign in (US14). Empty here: each instance sets its own, from

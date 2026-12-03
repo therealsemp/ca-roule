@@ -28,25 +28,34 @@ More in [docs/](docs/): [description](docs/description.md), [user stories](docs/
 
 ## Set up your instance
 
-You need free accounts at Cloudflare, Google Cloud and Stadia Maps, and Node.js 24+. Then, from the repository
-root:
+You need free accounts at Cloudflare, Google Cloud and Stadia Maps, Node.js 24+, and a JDK 17+ with the Android
+SDK (the deployment builds the app). Then, from the repository root:
 
 ```sh
 node tools/setup.ts
 ```
 
-It walks you through everything, step by step: signs in to Cloudflare, asks for the Google client ID (explaining
-what to create in the Google console), deploys the server and its database, prepares the local database, and tells
-you which domain to authorise at Stadia Maps. Run it again at any time (to change a value…): what is done is kept.
+It writes the configuration, step by step: signs in to Cloudflare, creates the key that signs the app, asks for
+the Google client ID (explaining what to create in the Google console). Run it again at any time (to change a
+value…): what is done is kept. Then deploy:
 
-Then declare who may sign in (their Google address, also a test user of the Google project), from `server/`:
+```sh
+node tools/deploy.ts
+```
+
+It builds the app, creates the database the first time, applies its migrations, deploys the server, and tells you
+which domain to authorise at Stadia Maps. Run it again to deploy new code. Then declare who may sign in (their
+Google address, also a test user of the Google project), from `server/`:
 `npm run admin -- create-user camille@example.com Camille --remote`.
 
-It writes this instance's values to `caroule.properties` at the root (not committed: nothing in the repository is
-specific to one instance). Details on the dashboards: [Google Cloud](docs/setup/google-cloud.md),
+The setup writes this instance's values to `caroule.properties` at the root, the app's signing key included (not
+committed: nothing in the repository is specific to one instance). Back it up, in a password manager for example:
+without it, a new version of the app cannot update the installed one.
+
+The cyclists install the app from the download page, `https://<your server>/app`: send them the link. Details on the dashboards: [Google Cloud](docs/setup/google-cloud.md),
 [Stadia Maps](docs/setup/stadia-maps.md).
 
-To deploy new code later: `node tools/deploy.ts` (migrations, then the server). The server's logs:
+The server's logs:
 `cd server && npx wrangler tail`.
 
 ## Local development
@@ -58,24 +67,16 @@ use someone else's).
 
 ### Server
 
-After `node tools/setup.ts` (which installs and creates the local database):
+After `node tools/setup.ts` (which installs the dependencies and writes `.dev.vars`):
 
 ```sh
 cd server
+npm run dev                        # http://localhost:8787, after applying the migrations to the local database
 npm run admin -- create-user camille@example.com Camille   # declares the cyclist locally
-npm run dev                        # http://localhost:8787
 ```
 
-The same by hand, without a deployed instance:
-
-```sh
-cd server
-npm install
-npm run db:migrate                 # creates the local database (in server/.wrangler/)
-npm run admin -- create-user camille@example.com Camille   # declares the cyclist's Google address
-echo "GOOGLE_CLIENT_ID=<Web client ID>" > .dev.vars
-npm run dev
-```
+Without the setup: `npm install` and `echo "GOOGLE_CLIENT_ID=<Web client ID>" > .dev.vars` first. The local
+database lives in `server/.wrangler/`.
 
 Admin commands (`--remote` for production): `create-user <email> <first name>`, `revoke-tokens <email>` (signs the
 user out of all their phones), `create-token <email>` (a token for the scripts below), `list-users`.

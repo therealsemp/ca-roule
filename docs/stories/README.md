@@ -11,7 +11,7 @@ Everything that touches the infrastructure is tested before the first deployment
 3. [US10 — Forgotten or interrupted ride](10-forgotten-or-interrupted-ride.md) and
    [US13 — Automatic purge](13-automatic-purge.md) (same Cron Trigger) — done
 4. [US14 — Sign in with Google](14-sign-in-with-google.md) — done
-5. First deployment to Cloudflare and [US18 — Install the app from the website](18-install-the-app-from-the-website.md)
+5. First deployment to Cloudflare — done; [US18 — Install the app from the website](18-install-the-app-from-the-website.md) — done
 6. [US2 — Be tracked continuously](02-be-tracked-continuously.md): check on a real 5-hour ride
 7. [US22 — Resume after a crash](22-resume-after-a-crash.md) (place to confirm)
 8. [US19 — Update the app](19-update-the-app.md)
@@ -31,7 +31,7 @@ Everything that touches the infrastructure is tested before the first deployment
 - [US17 — First position sent at once](17-first-position-sent-at-once.md) — done
 - [US22 — Resume after a crash](22-resume-after-a-crash.md) — not started
 - [US14 — Sign in with Google](14-sign-in-with-google.md) — done
-- [US18 — Install the app from the website](18-install-the-app-from-the-website.md) — not started
+- [US18 — Install the app from the website](18-install-the-app-from-the-website.md) — done
 - [US19 — Update the app](19-update-the-app.md) — not started
 
 ## Follower

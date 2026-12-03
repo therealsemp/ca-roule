@@ -284,3 +284,12 @@ describe("tracking page", () => {
     expect(await res.text()).toContain("<title>");
   });
 });
+
+describe("app download page", () => {
+  it("serves the download page with the link to the APK", async () => {
+    const res = await call("/app");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toContain("text/html");
+    expect(await res.text()).toContain('href="/app/caroule.apk"');
+  });
+});

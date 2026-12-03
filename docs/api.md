@@ -15,7 +15,7 @@ Authorization: Bearer <token>
 
 A missing or unknown token returns `401 {"error": "unauthorized"}`.
 
-Public routes (`/s/…`, `/api/view/…`) need no token: the ride id in the URL is random and unguessable (128 bits), it acts as the secret.
+Public routes (`/s/…`, `/api/view/…`, `/app`) need no token: the ride id in the URL is random and unguessable (128 bits), it acts as the secret.
 
 ## TrackPoint
 
@@ -110,6 +110,11 @@ Ends the ride. No body. Stopping an already stopped ride is harmless and returns
 ### `GET /s/:rideId`
 
 Tracking page (HTML). It polls the route below every 30 s and computes the stats in the browser.
+
+### `GET /app`
+
+Download page of the app (HTML, US18): a button to `/app/caroule.apk`, the release APK built by each deployment
+for this server, and the Android install steps.
 
 ### `GET /api/view/:rideId?after=<t>`
 

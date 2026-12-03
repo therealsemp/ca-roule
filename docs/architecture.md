@@ -57,6 +57,7 @@ Reference: [api.md](api.md).
 | POST | /api/rides/:id/track-point-packets | API token | Receives a packet of points |
 | POST | /api/rides/:id/stop | API token | Ends the ride |
 | GET | /s/:rideId | Ride id in URL | Tracking page |
+| GET | /app | None | Download page of the app; the APK is `/app/caroule.apk` |
 | GET | /api/view/:rideId?after=&lt;t&gt; | Ride id in URL | Ride state and packets more recent than after |
 
 ## Stats computation

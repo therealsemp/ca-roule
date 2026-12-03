@@ -79,6 +79,8 @@ decided.
   share. The ride screen shows the result once, in a temporary bubble that never covers the stop and share
   buttons; a failure (with the reason) stays longer and points to the manual share. No retry. The contacts
   stay on the phone: the server knows nothing of them.
+- The app is installed from the website's download page (`/app`), built by each deployment for its server; it
+  is always signed with the same key, so that a new version installs over the old one.
 - The token is stored encrypted on the phone.
 - The app is usable only once signed in with Google (US14): without an account on the phone, it opens on the
   sign-in screen, and no ride can be started. There are no settings: the server address is fixed when the app is

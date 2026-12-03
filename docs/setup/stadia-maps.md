@@ -7,8 +7,8 @@ domains authorised in a Stadia Maps account. Without it, the page shows the trac
 1. Sign up at <https://client.stadiamaps.com/signup/>. The free plan covers non-commercial use, far above what a
    few followers need.
 2. In the dashboard, create a **property** (for example `Ça roule`).
-3. In the property, under **Authentication**, add the site's domain, shown by `node tools/setup.ts` at its last
-   step (`caroule.<your subdomain>.workers.dev`). No key to copy: Stadia recognises the domain the page
+3. In the property, under **Authentication**, add the site's domain, shown by `node tools/deploy.ts` at its
+   end (`caroule.<your subdomain>.workers.dev`). No key to copy: Stadia recognises the domain the page
    is served from.
 4. Check: open a ride's tracking page on the deployed site; the map shows. If not, the browser console shows the
    tile requests refused (401).

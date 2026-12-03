@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { endForgottenRides } from "./jobs/end-forgotten-rides";
 import { purgeOldRides } from "./jobs/purge-old-rides";
 import type { AppEnv } from "./models";
+import { appRoutes } from "./routes/app";
 import { authRoutes } from "./routes/auth";
 import { rideRoutes } from "./routes/rides";
 import { trackingRoutes } from "./routes/tracking";
@@ -15,6 +16,7 @@ app.onError((err, c) => {
 });
 
 app.route("/", trackingRoutes);
+app.route("/app", appRoutes);
 app.route("/api/auth", authRoutes);
 app.route("/api/users", userRoutes);
 app.route("/api/rides", rideRoutes);

@@ -1,11 +1,10 @@
 {
   "name": "caroule-server",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "wrangler d1 migrations apply DB --local --force && wrangler dev",
     "test": "vitest run",
     "typecheck": "tsc",
     "types": "wrangler types --strict-vars=false",
-    "db:migrate": "wrangler d1 migrations apply DB --local",
     "deploy": "node ../tools/deploy.ts",
     "admin": "node scripts/admin.ts"
   },

@@ -43,10 +43,15 @@ The app asks Google for an ID token *for the server*: the token's audience is th
 
 Google only answers an app whose package name and signing certificate are registered.
 
-1. **Clients** → **Create client**, type **Android**, name `Ça roule (debug)`.
+Two Android clients, because a client takes a single SHA-1 and the app is signed with two keys: the release
+key (the public app, the one cyclists install from `/app`) and the debug key of the machine that builds
+development versions. `node tools/setup.ts` shows both SHA-1.
+
+1. **Clients** → **Create client**, type **Android**, name `Ça roule`.
 2. Package name: `app.caroule`.
-3. SHA-1 of the signing certificate. For debug builds, the debug keystore of the machine that builds the APK
-   (here WSL):
+3. SHA-1 of the release key, shown by `node tools/setup.ts` (the key it creates, kept in `caroule.properties`).
+4. **Create**. Nothing to copy: this client is not used in the code.
+5. Same again, named `Ça roule (debug)`, with the SHA-1 of the debug key, also shown by the setup, or:
 
    ```bash
    keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep SHA1
@@ -54,9 +59,6 @@ Google only answers an app whose package name and signing certificate are regist
 
    Each machine has its own debug keystore: a build from another machine needs its own Android client (or the
    same keystore copied over).
-4. **Create**. Nothing to copy: this client is not used in the code.
-
-The release key (US18) will need a second Android client with its own SHA-1.
 
 ## 5. Check
 
@@ -75,7 +77,7 @@ The release key (US18) will need a second Android client with its own SHA-1.
 A developer who only works on the code can use the original project's Web client ID, given by its owner, in their
 own `caroule.properties` (`node tools/setup.ts`). The owner adds, in the Google Cloud project:
 
-- a second Android client (section 4) with the package `app.caroule` and the SHA-1 of the contributor's debug
+- an Android client (section 4) with the package `app.caroule` and the SHA-1 of the contributor's debug
   keystore;
 - the contributor's Google address as a test user (section 2).
 

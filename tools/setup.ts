@@ -1,13 +1,14 @@
-// Sets up an instance of Ça roule, from the repository root, in one go: Cloudflare sign-in, Google client ID,
-// deployment, local database, map. Explains each step and what to do in the services' dashboards.
-// Writes caroule.properties (read by the deployment and the Android build) and server/.dev.vars (read by
-// `npm run dev`), both not committed. Can be run again at any time: every step keeps what is already done, and
+// Sets up the configuration of an instance of Ça roule, from the repository root: Cloudflare sign-in, app signing
+// key, Google client ID. Explains each step and what to do in the services' dashboards. Writes caroule.properties
+// (read by tools/deploy.ts and the Android build) and server/.dev.vars (read by `npm run dev`), both not committed.
+// Deploys nothing: tools/deploy.ts does. Can be run again at any time: every step keeps what is already done, and
 // Enter keeps the value in brackets.
 //
 //   node tools/setup.ts
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { ROOT, readProperties, updateProperties } from "./caroule-properties.ts";
@@ -42,14 +43,22 @@ function cloudflareAccounts(): { id: string; name: string }[] | null {
   return (JSON.parse(whoami.stdout) as { accounts: { id: string; name: string }[] }).accounts;
 }
 
-/** SHA-1 of this machine's debug signing key, or null if there is none yet or no keytool. */
-function debugKeySha1(): string | null {
-  const keystore = join(homedir(), ".android", "debug.keystore");
+const KEYTOOL = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, "bin", "keytool") : "keytool";
+
+/** Runs [use] with a throwaway file path, deleted afterwards. */
+function withTemporaryFile<T>(use: (file: string) => T): T {
+  const directory = mkdtempSync(join(tmpdir(), "caroule-"));
+  try {
+    return use(join(directory, "keystore.p12"));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+/** SHA-1 of a signing key, or null if its keystore does not exist (yet). */
+function keySha1(keystore: string, alias: string, password: string): string | null {
   if (!existsSync(keystore)) return null;
-  const keytool = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, "bin", "keytool") : "keytool";
-  const list = spawnSync(keytool, ["-list", "-v", "-keystore", keystore, "-alias", "androiddebugkey", "-storepass", "android"], {
-    encoding: "utf8",
-  });
+  const list = spawnSync(KEYTOOL, ["-list", "-v", "-keystore", keystore, "-alias", alias, "-storepass", password], { encoding: "utf8" });
   return /SHA1:\s*(\S+)/.exec(list.stdout ?? "")?.[1] ?? null;
 }
 
@@ -85,13 +94,41 @@ if (!account) throw new Error("No Cloudflare account.");
 console.log(`Account: ${account.name}`);
 properties = updateProperties({ cloudflareAccountId: account.id });
 
-const sha1 = debugKeySha1();
 step(
-  "3. Google sign-in",
-  `The app signs cyclists in with their Google account. This needs a Google Cloud project (free) with two
+  "3. App signing key",
+  `The app offered on the website is signed with a key of yours. Always the same one: an app signed with
+another key cannot update the installed app.`,
+);
+if (properties.androidKeystoreBase64) {
+  console.log("Already created.");
+} else {
+  // The keystore is kept in caroule.properties, base64-encoded: the whole instance is one text file to back up.
+  const password = randomBytes(18).toString("base64url");
+  const keystoreBase64 = withTemporaryFile((keystore) => {
+    execFileSync(KEYTOOL, [
+      "-genkeypair", "-keystore", keystore, "-storetype", "PKCS12", "-storepass", password,
+      "-alias", "caroule", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000", "-dname", "CN=Ca roule",
+    ], { stdio: "ignore" });
+    return readFileSync(keystore).toString("base64");
+  });
+  properties = updateProperties({ androidKeystoreBase64: keystoreBase64, androidKeystorePassword: password });
+  console.log("Created, in caroule.properties.");
+}
+console.log(`Back up caroule.properties outside the repository (a secure note of a password manager, for example):
+it is not committed, and it holds the key.`);
+
+const debugSha1 = keySha1(join(homedir(), ".android", "debug.keystore"), "androiddebugkey", "android");
+const releaseSha1 = withTemporaryFile((keystore) => {
+  writeFileSync(keystore, Buffer.from(properties.androidKeystoreBase64, "base64"));
+  return keySha1(keystore, "caroule", properties.androidKeystorePassword);
+});
+step(
+  "4. Google sign-in",
+  `The app signs cyclists in with their Google account. This needs a Google Cloud project (free) with
 "OAuth clients"; docs/setup/google-cloud.md shows where to click. You will need:
-  - for the Android client: package ${ANDROID_PACKAGE}, and the SHA-1 of the key that signs the app,
-    ${sha1 ? `on this machine: ${sha1}` : "unknown yet: build the app once (cd android && ./gradlew assembleDebug), then run this setup again"};
+  - two Android clients (a client takes one SHA-1 only), both with package ${ANDROID_PACKAGE}:
+      the public Android app, the one cyclists install: SHA-1 ${releaseSha1}
+      the Android app of your development builds: ${debugSha1 ? `SHA-1 ${debugSha1}` : "unknown yet: build the app once (cd android && ./gradlew assembleDebug), then run this setup again"}
   - the cyclists' Google addresses as "test users".
 Then copy here the Client ID of the Web client.`,
 );
@@ -101,28 +138,7 @@ properties = updateProperties({ googleWebClientId });
 const devVars = existsSync(DEV_VARS) ? readFileSync(DEV_VARS, "utf8").split("\n").filter((l) => l && !l.startsWith("GOOGLE_CLIENT_ID=")) : [];
 writeFileSync(DEV_VARS, [...devVars, `GOOGLE_CLIENT_ID=${googleWebClientId}`].join("\n") + "\n");
 
-step("4. Deployment", "Database (created the first time, in the EU), its tables, then the server.");
-run("node", [join(ROOT, "tools", "deploy.ts")]);
-properties = readProperties();
-
-step("5. Local database", "For `npm run dev`, on this machine (server/.wrangler/).");
-run("npx", ["wrangler", "d1", "migrations", "apply", "DB", "--local", "--force"]);
-
-const domain = new URL(properties.serverUrl).host;
-step(
-  "6. Map",
-  `The tracking page draws its map with Stadia Maps (free, no key). On the deployed site, Stadia only
-serves authorised domains: create an account at https://client.stadiamaps.com/signup/, a "property",
-and under Authentication add the domain:
-  ${domain}
-(docs/setup/stadia-maps.md). Without it, the trace shows on a grey background.`,
-);
-
-console.log(`=== Done ===
-Server: ${properties.serverUrl}
-Next:
-  - declare the cyclists (their Google address, also a test user of the Google project), from server/:
-    npm run admin -- create-user <email> <first name> --remote   (deployed server; without --remote: local one)
-  - local server: cd server && npm run dev (restart it if it runs)
-  - app on the emulator: tools/emulator.sh
-  - app for the deployed server: cd android && ./gradlew -PserverUrl=${properties.serverUrl} assembleDebug`);
+console.log(`
+=== Done ===
+Configuration written to caroule.properties: back it up (a secure note of a password manager, for example).
+Next: node tools/deploy.ts   (builds the app, deploys the server and its database)`);

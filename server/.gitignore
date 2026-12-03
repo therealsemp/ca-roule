@@ -1,3 +1,5 @@
 node_modules/
 .wrangler/
 .dev.vars
+# The release APK, built and put there by tools/deploy.ts.
+public/app/

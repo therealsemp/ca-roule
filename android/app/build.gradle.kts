@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -20,6 +21,17 @@ fun carouleProperty(gradleName: String, key: String): String? =
 
 fun quoted(value: String) = "\"$value\""
 
+/**
+ * Release signing key (US18), created by `node tools/setup.ts`: caroule.properties holds its keystore in base64,
+ * written here to a file of the build directory for the signing.
+ */
+val releaseKeystore = carouleProperty("androidKeystoreBase64", "android.keystoreBase64")?.let { keystoreBase64 ->
+    layout.buildDirectory.file("release-signing/caroule.p12").get().asFile.apply {
+        parentFile.mkdirs()
+        writeBytes(Base64.getMimeDecoder().decode(keystoreBase64))
+    }
+}
+
 android {
     namespace = "app.caroule"
     compileSdk {
@@ -38,6 +50,17 @@ android {
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", quoted(carouleProperty("googleWebClientId", "google.webClientId") ?: ""))
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = carouleProperty("androidKeystorePassword", "android.keystorePassword")
+                keyAlias = "caroule"
+                keyPassword = storePassword
+            }
+        }
+    }
+
     // The server the app talks to, fixed at build time (`-PserverUrl=https://…` replaces it).
     buildTypes {
         debug {
@@ -45,7 +68,12 @@ android {
             buildConfigField("String", "SERVER_URL", quoted(providers.gradleProperty("serverUrl").getOrElse("http://localhost:8787")))
         }
         release {
-            isMinifyEnabled = false
+            // Shrinks the APK (code and resources) under the 25 MiB a Cloudflare static file may weigh.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // Always the same key: an APK signed with another one cannot update the installed app.
+            signingConfig = signingConfigs.findByName("release")
             // The deployed server of this instance.
             buildConfigField("String", "SERVER_URL", quoted(carouleProperty("serverUrl", "server.url") ?: ""))
         }
