@@ -118,6 +118,10 @@ The server address is fixed at build time: `http://localhost:8787` by default, o
 
 - Emulator: `tools/emulator.sh` builds, installs and starts the app, and forwards the emulator's `localhost:8787`
   to the local server (`adb reverse`). From WSL it uses the Windows `adb.exe`.
+- A ride on the emulator: `node tools/replay-gpx-emulator.ts <file.gpx> [--speed 3]` moves the emulator along
+  the GPX track, setting its GPS position and its barometer from each point's altitude (`<ele>`); start the ride in
+  the app. At the end, it prints the elevation gain of the GPX, to compare with the tracking page. Personal tracks
+  can be kept as `tools/private*.gpx` (not committed).
 - Phone: `adb install app/build/outputs/apk/debug/app-debug.apk` with USB debugging enabled, or copy the APK to the
   phone and open it (allow installs from unknown sources). The phone must reach the server: a deployed Worker, or
   `wrangler dev --ip 0.0.0.0` on the local network.

@@ -2,7 +2,7 @@
 
 **Role:** Follower
 
-**Status:** built; the barometer is to check on a real phone.
+**Status:** done.
 
 As a follower, I want to see the elevation gain of the ride, to know how hard it is.
 

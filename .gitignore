@@ -2,3 +2,5 @@ node_modules/
 .DS_Store
 *:Zone.Identifier
 caroule.properties
+# Personal GPX tracks for tests (tools/replay-gpx.ts), never committed.
+tools/private*.gpx

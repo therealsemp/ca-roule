@@ -12,7 +12,7 @@ Everything that touches the infrastructure is tested before the first deployment
    [US13 — Automatic purge](13-automatic-purge.md) (same Cron Trigger) — done
 4. [US14 — Sign in with Google](14-sign-in-with-google.md) — done
 5. First deployment to Cloudflare — done; [US18 — Install the app from the website](18-install-the-app-from-the-website.md) — done
-6. [US15 — Elevation gain](15-elevation-gain.md) — built, the barometer to check on a real phone
+6. [US15 — Elevation gain](15-elevation-gain.md) — done
 7. [US2 — Be tracked continuously](02-be-tracked-continuously.md): check on a real 5-hour ride
 8. [US22 — Resume after a crash](22-resume-after-a-crash.md) (place to confirm)
 9. [US19 — Update the app](19-update-the-app.md)
@@ -38,7 +38,7 @@ Everything that touches the infrastructure is tested before the first deployment
 
 - [US8 — Follow live](08-follow-live.md) — done
 - [US9 — Know the ride is over](09-know-the-ride-is-over.md) — done
-- [US15 — Elevation gain](15-elevation-gain.md) — built, the barometer to check on a real phone
+- [US15 — Elevation gain](15-elevation-gain.md) — done
 
 ## Administrator
 
