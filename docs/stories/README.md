@@ -17,7 +17,8 @@ Everything that touches the infrastructure is tested before the first deployment
 8. [US22 — Resume after a crash](22-resume-after-a-crash.md) (place to confirm)
 9. [US19 — Update the app](19-update-the-app.md) — built, to check on a deployed instance
 10. [US21 — SMS at the end of the ride](21-sms-at-the-end-of-the-ride.md)
-11. [US16 — Ride type](16-ride-type.md)
+11. [US23 — Server unreachable at launch](23-server-unreachable-at-launch.md)
+12. [US16 — Ride type](16-ride-type.md)
 
 ## Cyclist
 
@@ -33,6 +34,7 @@ Everything that touches the infrastructure is tested before the first deployment
 - [US14 — Sign in with Google](14-sign-in-with-google.md) — done
 - [US18 — Install the app from the website](18-install-the-app-from-the-website.md) — done
 - [US19 — Update the app](19-update-the-app.md) — built, to check on a deployed instance
+- [US23 — Server unreachable at launch](23-server-unreachable-at-launch.md) — not started
 
 ## Follower
 
