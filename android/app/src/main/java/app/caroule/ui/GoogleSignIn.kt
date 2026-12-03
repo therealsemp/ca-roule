@@ -27,7 +27,7 @@ sealed interface GoogleSignInResult {
 
 /**
  * Shows Google's account picker ("Sign in with Google", Credential Manager) and returns an ID token meant for the
- * server: its audience is the Web client of the Google Cloud project (docs/google-cloud-setup.md).
+ * server: its audience is the Web client of the Google Cloud project (docs/setup/google-cloud.md).
  */
 suspend fun signInWithGoogle(activity: Activity): GoogleSignInResult {
     val request = GetCredentialRequest.Builder()

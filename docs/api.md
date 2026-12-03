@@ -50,7 +50,8 @@ As JSON, a packet is `{"p": [TrackPoint, …]}`: `p` holds its points (JSON name
 
 Signs in with Google (US14): exchanges a Google ID token for a new API token. No API token needed. The Google ID
 token is the one the app gets from "Sign in with Google" (Credential Manager), issued for the Web client of the
-Google Cloud project (`GOOGLE_CLIENT_ID` in `wrangler.jsonc`, see `google-cloud-setup.md`).
+Google Cloud project (the `GOOGLE_CLIENT_ID` variable of the Worker, set from `caroule.properties`, see
+`setup/google-cloud.md`).
 
 ```json
 { "googleIdToken": "eyJhbGciOiJSUzI1NiIs…" }

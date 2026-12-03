@@ -32,8 +32,7 @@ Questions set aside while building the first simple version of the server. To be
 ## Admin and operations
 
 - [ ] Admin script uses `wrangler d1 execute`; deleting a user is not supported.
-- [ ] Deployment: the map uses Stadia Maps "OSM Bright" tiles, free and keyless on localhost only; before deploying, create a free Stadia Maps account and authorise the site's domain.
-- [ ] Deployment: the D1 `database_id` in `wrangler.jsonc` is a placeholder; create the remote database and fill it in before the first deploy.
+- [ ] Deployment: the map uses Stadia Maps "OSM Bright" tiles, free and keyless on localhost only; before deploying, create a free Stadia Maps account and authorise the site's domain (`setup/stadia-maps.md`).
 - [ ] No CI yet.
 - [ ] Old rides and packets are never deleted (purge story to come).
 

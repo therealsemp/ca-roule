@@ -4,9 +4,9 @@
     "dev": "wrangler dev",
     "test": "vitest run",
     "typecheck": "tsc",
-    "types": "wrangler types",
+    "types": "wrangler types --strict-vars=false",
     "db:migrate": "wrangler d1 migrations apply DB --local",
-    "deploy": "wrangler deploy",
+    "deploy": "node ../tools/deploy.ts",
     "admin": "node scripts/admin.ts"
   },
   "type": "module",

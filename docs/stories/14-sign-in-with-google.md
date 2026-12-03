@@ -2,7 +2,7 @@
 
 **Role:** Cyclist
 
-**Status:** done; sign-in checked on the emulator with the Google Cloud project (`docs/google-cloud-setup.md`).
+**Status:** done; sign-in checked on the emulator with the Google Cloud project (`docs/setup/google-cloud.md`).
 
 As a cyclist, I want to sign in once in the app with my Google account, so that I get my API token without having to copy it by hand.
 
@@ -31,6 +31,6 @@ As a cyclist, I want to sign in once in the app with my Google account, so that 
 ## Notes
 
 - Requires a Google Cloud project with two OAuth clients (Web for the server, Android for the app):
-  `docs/google-cloud-setup.md`.
+  `docs/setup/google-cloud.md`.
 - The separate `token` table already allows several tokens per user (one per phone); naming them per phone is an
   idea (`docs/ideas.md`).

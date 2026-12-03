@@ -40,6 +40,10 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
 - `npm test` (Vitest in the Workers runtime), `npm run typecheck`, `npm run dev`.
 - Schema changes: nothing is deployed yet, so edit `server/migrations/0001_init.sql` in place (developers reset their
   local database). After the first deploy: new file in `server/migrations/`, never edit an applied one. Run `npm run types` after changing `wrangler.jsonc`.
+- The repository is public and reusable: nothing specific to one instance (IDs, addresses, domains) is committed.
+  Those values live in `caroule.properties` at the root (not committed), written by `node tools/setup.ts` (the
+  single, re-runnable setup of an instance) and read by `tools/deploy.ts` and the Android build;
+  `server/.dev.vars` for `npm run dev`.
 - Design rule: the server stores and serves raw packets, the tracking page (`server/public/`) computes the stats. Stats logic lives in `public/stats.js` and is unit-tested.
 - Timestamps are epoch milliseconds everywhere. User tokens are stored as SHA-256 hashes only.
 - Admin: `npm run admin -- create-user <email> <first name>|revoke-tokens <email>|create-token <email>|list-users`

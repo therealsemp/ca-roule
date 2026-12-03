@@ -10,16 +10,19 @@
     "html_handling": "none",
     "run_worker_first": ["/api/*", "/s/*"]
   },
+  // Client ID of the "Web" OAuth client of the Google Cloud project (docs/setup/google-cloud.md): the audience of
+  // the Google ID tokens the app sends to sign in (US14). Empty here: each instance sets its own, from
+  // caroule.properties (tools/setup.ts), in server/.dev.vars for `npm run dev` and with --var by tools/deploy.ts.
+  "vars": { "GOOGLE_CLIENT_ID": "" },
   // Scheduled jobs (src/jobs/, run by `scheduled` in src/index.ts): end forgotten rides, delete old ones. Twice a day, at 3:00 and 15:00 UTC.
-  // Client ID of the "Web" OAuth client of the Google Cloud project (docs/google-cloud-setup.md): the audience of
-  // the Google ID tokens the app sends to sign in (US14). Not a secret.
-  "vars": { "GOOGLE_CLIENT_ID": "755374520809-dk4rmqscv8mict18ut86i457n85qm4jr.apps.googleusercontent.com" },
   "triggers": { "crons": ["0 3,15 * * *"] },
+  // No database_id: the first `wrangler deploy` creates the database in the account (in the EU), then wrangler finds
+  // it by its name. tools/deploy.ts undoes the ID that wrangler writes here when it creates the database.
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "caroule",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "jurisdiction": "eu",
       "migrations_dir": "migrations"
     }
   ]

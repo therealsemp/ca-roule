@@ -1,8 +1,24 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+/**
+ * Configuration of this instance: caroule.properties at the repository root, written by `node tools/setup.ts` and not
+ * committed (each instance has its own server and Google project).
+ */
+val carouleProperties = Properties().apply {
+    providers.fileContents(layout.projectDirectory.file("../../caroule.properties")).asText.orNull?.let { load(it.reader()) }
+}
+
+/** The Gradle property [gradleName] (`-P…`) if given, otherwise [key] of caroule.properties; null if neither, or empty. */
+fun carouleProperty(gradleName: String, key: String): String? =
+    (providers.gradleProperty(gradleName).orNull ?: carouleProperties.getProperty(key))?.takeIf { it.isNotBlank() }
+
+fun quoted(value: String) = "\"$value\""
 
 android {
     namespace = "app.caroule"
@@ -17,17 +33,21 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        // The server the app talks to, fixed at build time: `./gradlew -PserverUrl=https://… assembleDebug`. The
-        // default is the local dev server, reached from the emulator through `adb reverse` (tools/emulator.sh).
-        buildConfigField("String", "SERVER_URL", "\"${providers.gradleProperty("serverUrl").getOrElse("http://localhost:8787")}\"")
-        // Client ID of the "Web" OAuth client of the Google Cloud project (docs/google-cloud-setup.md), set in
-        // gradle.properties: Google gives the app an ID token meant for the server (US14).
-        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${providers.gradleProperty("googleWebClientId").get()}\"")
+        // Client ID of the "Web" OAuth client of the Google Cloud project (docs/setup/google-cloud.md): Google gives
+        // the app an ID token meant for the server (US14). Empty without caroule.properties: signing in then fails.
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", quoted(carouleProperty("googleWebClientId", "google.webClientId") ?: ""))
     }
 
+    // The server the app talks to, fixed at build time (`-PserverUrl=https://…` replaces it).
     buildTypes {
+        debug {
+            // The local dev server, reached from the emulator through `adb reverse` (tools/emulator.sh).
+            buildConfigField("String", "SERVER_URL", quoted(providers.gradleProperty("serverUrl").getOrElse("http://localhost:8787")))
+        }
         release {
             isMinifyEnabled = false
+            // The deployed server of this instance.
+            buildConfigField("String", "SERVER_URL", quoted(carouleProperty("serverUrl", "server.url") ?: ""))
         }
     }
 

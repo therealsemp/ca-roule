@@ -4,7 +4,10 @@ The app signs the cyclist in with Google (Android Credential Manager) and sends 
 server, which checks it and returns an API token. This needs a Google Cloud project with two OAuth clients. It is
 free; no billing account is needed.
 
-Client IDs are not secrets: they are written in the app and in `server/wrangler.jsonc`, and committed.
+Client IDs are not secrets (the app contains its Web client ID), but they belong to one instance: they are not
+committed. `node tools/setup.ts` asks for the Web client ID and stores it in `caroule.properties` (not
+committed), read by the deployment, the local server and the Android build. It also shows the SHA-1 asked in
+section 4.
 
 Menu names below are those of the Google Cloud console in 2026 ("Google Auth Platform"); they may move.
 
@@ -34,9 +37,7 @@ The app asks Google for an ID token *for the server*: the token's audience is th
 1. **Google Auth Platform** → **Clients** → **Create client**.
 2. Type **Web application**, name `Ça roule server`. Leave the JavaScript origins and redirect URIs empty.
 3. **Create**, then copy the **Client ID** (`….apps.googleusercontent.com`).
-4. Put it in:
-   - `server/wrangler.jsonc`, `vars.GOOGLE_CLIENT_ID` (then `npm run types`);
-   - `android/gradle.properties`, `googleWebClientId`.
+4. Give it to `node tools/setup.ts`, which asks for it.
 
 ## 4. Create the Android client (identifies the app)
 
@@ -71,8 +72,8 @@ The release key (US18) will need a second Android client with its own SHA-1.
 
 ## Contributing without your own project
 
-A developer who only works on the code can use the committed client IDs as they are. The owner of the Google
-Cloud project adds, in that project:
+A developer who only works on the code can use the original project's Web client ID, given by its owner, in their
+own `caroule.properties` (`node tools/setup.ts`). The owner adds, in the Google Cloud project:
 
 - a second Android client (section 4) with the package `app.caroule` and the SHA-1 of the contributor's debug
   keystore;
@@ -82,19 +83,11 @@ The contributor then declares that address on their own local server (`npm run a
 in as usual. Without these two steps, Google refuses to sign in their builds: their APK is signed with their own
 debug key, which the project does not know.
 
-## Reusing this repository
+## Running your own instance
 
-The client IDs committed here belong to the original project: running your own instance needs your own Google
-Cloud project, with your own test users, your own server and an Android client for your own signing key. The
-package `app.caroule` can stay: Google only refuses the same package and SHA-1 in two projects. To run your
-own instance, replace:
-
-- the Web client ID of your project (sections 1 to 4), in `server/wrangler.jsonc` (`vars.GOOGLE_CLIENT_ID`, then
-  `npm run types`) and in `android/gradle.properties` (`googleWebClientId`). The Android build can also take it
-  without editing the repository: `-PgoogleWebClientId=…` or your own `~/.gradle/gradle.properties`;
-- in `server/wrangler.jsonc`, the Worker `name` and the D1 `database_id` of your Cloudflare account;
-- the server address of the app, at build time: `-PserverUrl=https://…` (default `http://localhost:8787`);
-- optionally the Android package `app.caroule` (`applicationId` in `android/app/build.gradle.kts`), so that your
-  app and the original one can be installed side by side; the Android client must then use the new package name;
-- for the tracking page once deployed, your own Stadia Maps account with your domain authorised (see
-  `server/public/track.js`).
+Your own instance needs your own Google Cloud project (sections 1 to 4), with your own test users and an Android
+client for your own signing key. Nothing to change in the repository: `node tools/setup.ts` asks for your Web
+client ID and does the rest. The
+package `app.caroule` can stay (Google only refuses the same package and SHA-1 in two projects); change
+`applicationId` in `android/app/build.gradle.kts` only to install your app next to the original one on the same
+phone, and use the new package in your Android client.

@@ -7,7 +7,8 @@ export default defineConfig(async () => {
     plugins: [
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
-        miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+        // GOOGLE_CLIENT_ID is empty in wrangler.jsonc: the tests sign their Google ID tokens for this one.
+        miniflare: { bindings: { TEST_MIGRATIONS: migrations, GOOGLE_CLIENT_ID: "test-web-client.apps.googleusercontent.com" } },
       }),
     ],
     test: { setupFiles: ["./test/apply-migrations.ts"] },
