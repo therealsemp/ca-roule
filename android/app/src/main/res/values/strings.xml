@@ -72,6 +72,9 @@
     <string name="tracking_problem_stop_failed">Sortie arrêtée, mais le serveur n\'a pas pu être joint : %s</string>
     <string name="tracking_problem_token_rejected">Le serveur ne te reconnaît plus. Reconnecte-toi avec Google.</string>
     <string name="tracking_token_rejected_sign_in">Se reconnecter</string>
+    <!-- Home, when the check at launch could not reach the server: no ride can start (US23) -->
+    <string name="tracking_server_unreachable">Le serveur est injoignable. Vérifie ta connexion, puis réessaie.</string>
+    <string name="tracking_server_unreachable_retry">Réessayer</string>
     <string name="tracking_token_rejected_title">Jeton refusé</string>
     <string name="tracking_token_rejected_text">Les positions restent sur le téléphone</string>
     <string name="tracking_problem_location_permission">La localisation est nécessaire pour suivre la sortie.</string>

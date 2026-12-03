@@ -111,7 +111,8 @@ internal const val SMS_FADE_MS = 500
 /**
  * Home screen (contacts to notify and start, US1 and US20) and ride screen (status, figures, SMS sent, stop and
  * share, US3, US5 and US20). While [checkingSignIn], the home screen waits for the server to check the token
- * (US14): a spinner instead of the contacts and the start button.
+ * (US14): a spinner instead of the contacts and the start button. If it could not reach the server, the start
+ * button stays disabled until [onRetry] reaches it (US23).
  */
 @Composable
 fun TrackingScreen(
@@ -130,6 +131,10 @@ fun TrackingScreen(
     onSignInAgain: () -> Unit,
     modifier: Modifier = Modifier,
     checkingSignIn: Boolean = false,
+    /** The server could not be reached at launch (US23): no ride can start until [onRetry] reaches it. */
+    serverUnreachable: Boolean = false,
+    /** Checks the sign-in again, when the server could not be reached. */
+    onRetry: () -> Unit = {},
     /** The APK of a newer version of the app (US19), offered on the home screen; null if none. */
     updateApkUrl: String? = null,
 ) {
@@ -160,6 +165,8 @@ fun TrackingScreen(
             status = status,
             firstName = firstName,
             checkingSignIn = checkingSignIn,
+            serverUnreachable = serverUnreachable,
+            onRetry = onRetry,
             contacts = { enabled ->
                 ContactsRow(
                     contacts = contacts,
@@ -205,6 +212,8 @@ private fun HomeContent(
     status: RideStatus,
     firstName: String?,
     checkingSignIn: Boolean,
+    serverUnreachable: Boolean,
+    onRetry: () -> Unit,
     /** The contacts row, enabled or not. */
     contacts: @Composable (enabled: Boolean) -> Unit,
     /** The contacts selected, named on the start button. */
@@ -245,7 +254,7 @@ private fun HomeContent(
                     modifier = Modifier.size(36.dp).semantics { contentDescription = checking },
                 )
             } else {
-                HomeActions(status, contacts, notified, onStart, onSignInAgain)
+                HomeActions(status, serverUnreachable, contacts, notified, onStart, onSignInAgain, onRetry)
                 // Discreet, below the start button: an update never stands in the way of a ride (US19).
                 onUpdate?.let {
                     TextButton(onClick = it, modifier = Modifier.padding(top = 8.dp)) {
@@ -296,30 +305,42 @@ private const val TAPS_TO_SHOW_VERSION = 5
 /** Longest pause between two taps that still counts them in a row. */
 private const val TAP_IN_A_ROW_MS = 600L
 
-/** The contacts to notify, the problem of the last start if any, and the start button. */
+/**
+ * The contacts to notify, the problem of the last start if any, or the server unreachable at launch, and the start
+ * button, disabled while the server cannot be reached.
+ */
 @Composable
 private fun HomeActions(
     status: RideStatus,
+    serverUnreachable: Boolean,
     contacts: @Composable (enabled: Boolean) -> Unit,
     notified: List<Contact>,
     onStart: () -> Unit,
     onSignInAgain: () -> Unit,
+    onRetry: () -> Unit,
 ) {
     val starting = status.phase == Phase.STARTING
     contacts(!starting)
     Spacer(Modifier.height(16.dp))
-    status.problem?.let {
-        ProblemCard(it, onSignInAgain)
+    if (serverUnreachable) {
+        AlertCard(stringResource(R.string.tracking_server_unreachable), stringResource(R.string.tracking_server_unreachable_retry), onRetry)
         Spacer(Modifier.height(16.dp))
+    } else {
+        status.problem?.let {
+            ProblemCard(it, onSignInAgain)
+            Spacer(Modifier.height(16.dp))
+        }
     }
     Button(
         onClick = onStart,
-        enabled = !starting,
+        enabled = !starting && !serverUnreachable,
         shape = RoundedCornerShape(30.dp),
+        // Starting, the button stays almost as is: the start is under way. Unreachable server, it fades out as a whole,
+        // the background showing through, as disabled buttons on the web: no start possible.
         colors = ButtonDefaults.buttonColors(
             containerColor = brand.violet,
-            disabledContainerColor = brand.violet.copy(alpha = 0.6f),
-            disabledContentColor = Color.White,
+            disabledContainerColor = brand.violet.copy(alpha = if (starting) 0.6f else 0.3f),
+            disabledContentColor = Color.White.copy(alpha = if (starting) 1f else 0.5f),
         ),
         modifier = Modifier.fillMaxWidth().height(60.dp),
     ) {
@@ -703,6 +724,13 @@ private fun ProblemCard(problem: RideProblem, onSignInAgain: () -> Unit) {
         // Sending problems belong to a ride in progress; once back home they no longer matter.
         is RideProblem.SendFailed -> return
     }
+    if (problem == RideProblem.TokenRejected) AlertCard(text, stringResource(R.string.tracking_token_rejected_sign_in), onSignInAgain)
+    else AlertCard(text)
+}
+
+/** A problem on the home screen, in red, with a button to deal with it if there is one. */
+@Composable
+private fun AlertCard(text: String, buttonText: String? = null, onClick: () -> Unit = {}) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(brand.redSoft).padding(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -712,10 +740,10 @@ private fun ProblemCard(problem: RideProblem, onSignInAgain: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Text(text, color = brand.text, style = MaterialTheme.typography.bodyMedium)
         }
-        if (problem == RideProblem.TokenRejected) {
+        if (buttonText != null) {
             Spacer(Modifier.height(10.dp))
-            OutlinedButton(onClick = onSignInAgain, shape = RoundedCornerShape(30.dp), border = BorderStroke(1.dp, brand.red)) {
-                Text(stringResource(R.string.tracking_token_rejected_sign_in), color = brand.red, style = MaterialTheme.typography.labelLarge)
+            OutlinedButton(onClick = onClick, shape = RoundedCornerShape(30.dp), border = BorderStroke(1.dp, brand.red)) {
+                Text(buttonText, color = brand.red, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

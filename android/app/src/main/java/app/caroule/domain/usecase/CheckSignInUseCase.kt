@@ -3,13 +3,17 @@ package app.caroule.domain.usecase
 import app.caroule.domain.model.Account
 import app.caroule.domain.model.RideStatus
 import app.caroule.domain.model.RideStatus.Phase
+import app.caroule.domain.model.SignInCheck
 import app.caroule.domain.port.AccountStore
 import app.caroule.domain.port.CaRouleApi
 import app.caroule.domain.port.TokenRejectedException
 import java.io.IOException
 import kotlinx.coroutines.flow.StateFlow
 
-/** At launch, tells whether the cyclist is still signed in (US14): the app is usable only once signed in. */
+/**
+ * At launch, tells whether the cyclist is still signed in (US14) and the server reachable (US23): the app is usable
+ * only once signed in, and a ride starts only once the server answered.
+ */
 class CheckSignInUseCase(
     private val caRouleApi: CaRouleApi,
     private val accountStore: AccountStore,
@@ -19,21 +23,21 @@ class CheckSignInUseCase(
     fun load(): Account? = accountStore.load()
 
     /**
-     * The account to show the home screen with, or null if the cyclist must sign in with Google: never signed in,
-     * or the server refused the token (then it is forgotten). The server is asked each time, which also refreshes
-     * the user (their first name may have changed), except during a ride. If the server cannot be reached, the account is trusted: starting a ride
-     * will tell.
+     * Whether the cyclist may use the app: never signed in, or a token the server refuses (then it is forgotten),
+     * leads to signing in with Google. The server is asked each time, which also refreshes the user (their first
+     * name may have changed), except during a ride. If the server cannot be reached, no ride can start until a new
+     * check reaches it (US23).
      */
-    suspend fun check(): Account? {
-        val account = accountStore.load() ?: return null
-        if (rideStatusFlow.value.phase != Phase.IDLE) return account
+    suspend fun check(): SignInCheck {
+        val account = accountStore.load() ?: return SignInCheck.SignInNeeded
+        if (rideStatusFlow.value.phase != Phase.IDLE) return SignInCheck.SignedIn(account)
         return try {
-            account.copy(user = caRouleApi.me()).also(accountStore::save)
+            SignInCheck.SignedIn(account.copy(user = caRouleApi.me()).also(accountStore::save))
         } catch (_: TokenRejectedException) {
             accountStore.clear()
-            null
+            SignInCheck.SignInNeeded
         } catch (_: IOException) {
-            account
+            SignInCheck.ServerUnreachable(account)
         }
     }
 }

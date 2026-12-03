@@ -2,7 +2,7 @@
 
 **Role:** Cyclist
 
-**Status:** built; to check on a deployed instance (two deployments in a row).
+**Status:** done.
 
 As a cyclist, I want the app to tell me when a new version is available and let me install it in one tap,
 since it does not come from the Play Store.

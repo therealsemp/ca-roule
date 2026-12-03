@@ -6,12 +6,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.caroule.CaRouleApp
 import app.caroule.domain.model.RideProblem
+import app.caroule.domain.model.SignInCheck
 import app.caroule.ui.theme.CaRouleTheme
 
 class MainActivity : ComponentActivity() {
@@ -22,9 +24,12 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             CaRouleTheme {
-                // Checked once per launch (US14), not again when the screen rotates.
+                // Checked once per launch (US14), not again when the screen rotates; again on "Réessayer" if the
+                // server could not be reached (US23).
                 var signInChecked by rememberSaveable { mutableStateOf(false) }
+                var signInCheckCount by rememberSaveable { mutableIntStateOf(0) }
                 var signedIn by rememberSaveable { mutableStateOf(false) }
+                var serverUnreachable by rememberSaveable { mutableStateOf(false) }
                 var firstName by rememberSaveable { mutableStateOf(caRouleApp.checkSignInUseCase.load()?.user?.firstName) }
                 // A newer version of the app (US19), looked for in the background, once per launch.
                 var updateChecked by rememberSaveable { mutableStateOf(false) }
@@ -34,10 +39,16 @@ class MainActivity : ComponentActivity() {
                     updateApkUrl = caRouleApp.checkForUpdateUseCase.check()?.apkUrl
                     updateChecked = true
                 }
-                LaunchedEffect(Unit) {
+                LaunchedEffect(signInCheckCount) {
                     if (signInChecked) return@LaunchedEffect
-                    val account = caRouleApp.checkSignInUseCase.check()
+                    val signInCheck = caRouleApp.checkSignInUseCase.check()
+                    val account = when (signInCheck) {
+                        is SignInCheck.SignedIn -> signInCheck.account
+                        is SignInCheck.ServerUnreachable -> signInCheck.account
+                        SignInCheck.SignInNeeded -> null
+                    }
                     signedIn = account != null
+                    serverUnreachable = signInCheck is SignInCheck.ServerUnreachable
                     firstName = account?.user?.firstName
                     signInChecked = true
                 }
@@ -63,6 +74,11 @@ class MainActivity : ComponentActivity() {
                         onPermissionDenied = { caRouleApp.reportRideProblemUseCase.report(RideProblem.LocationPermissionMissing) },
                         onSignInAgain = { signedIn = false },
                         checkingSignIn = !signInChecked,
+                        serverUnreachable = serverUnreachable,
+                        onRetry = {
+                            signInChecked = false
+                            signInCheckCount++
+                        },
                         updateApkUrl = updateApkUrl,
                     )
                 }

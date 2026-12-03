@@ -99,8 +99,9 @@ decided.
 - Only the e-mail addresses declared by the admin can sign in; another address gets a clear error naming it.
 - At launch, with an account on the phone, the home screen waits behind a spinner (same background, logo and
   greeting) while the server checks the token, which also refreshes the first name. A refused token leads to the
-  sign-in screen. If the server cannot be reached (within 10 s), the home screen shows anyway: starting a ride
-  will tell. During a ride, the token is not checked.
+  sign-in screen. If the server cannot be reached (within 10 s), the home screen shows that it is unreachable,
+  with a "Réessayer" button, and no ride can start until a check reaches it (US23). During a ride, the token is
+  not checked.
 - A token refused by the server (HTTP 401) is never shown as a network problem: "Jeton refusé". At start (no ride
   is started), with a "Se reconnecter" button to the sign-in screen; during a ride (also in the notification),
   without a button: packets stay on the phone and are retried at each send, like without network.

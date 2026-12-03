@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -57,6 +58,8 @@ class TrackingScreenTest {
     private var removed: Contact? = null
     private var signInAgainAsked = false
     private var checkingSignIn by mutableStateOf(false)
+    private var serverUnreachable by mutableStateOf(false)
+    private var retryAsked = false
 
     private fun text(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
     private fun plural(id: Int, n: Int) = compose.activity.resources.getQuantityString(id, n, n)
@@ -76,6 +79,8 @@ class TrackingScreenTest {
                     onPermissionDenied = {},
                     onSignInAgain = { signInAgainAsked = true },
                     checkingSignIn = checkingSignIn,
+                    serverUnreachable = serverUnreachable,
+                    onRetry = { retryAsked = true },
                 )
             }
         }
@@ -277,6 +282,19 @@ class TrackingScreenTest {
 
         status.value = RideStatus(problem = RideProblem.StartFailed("HTTP 500"))
         compose.onNodeWithText(text(R.string.tracking_problem_start_failed, "HTTP 500")).assertIsDisplayed()
+    }
+
+    @Test
+    fun `when the server could not be reached at launch, the start button is disabled and the check can be retried`() {
+        serverUnreachable = true
+        compose.onNodeWithText(text(R.string.tracking_server_unreachable)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tracking_start)).assertIsNotEnabled()
+        compose.onNodeWithText(text(R.string.tracking_server_unreachable_retry)).performClick()
+        assertTrue(retryAsked)
+
+        serverUnreachable = false
+        compose.onNodeWithText(text(R.string.tracking_server_unreachable)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.tracking_start)).assertIsEnabled()
     }
 
     private fun hasStateDescription(value: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value)
