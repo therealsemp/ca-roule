@@ -67,6 +67,13 @@ android {
         debug {
             // The local dev server, reached from the emulator through `adb reverse` (tools/emulator.sh).
             buildConfigField("String", "SERVER_URL", quoted(providers.gradleProperty("serverUrl").getOrElse("http://localhost:8787")))
+            // -Pminify: shrunk like the release, to be served by the local server, which refuses files over 25 MiB
+            // as Cloudflare does (tools/publish-local-app.ts). Off by default: faster builds, easier debugging.
+            if (providers.gradleProperty("minify").isPresent) {
+                isMinifyEnabled = true
+                isShrinkResources = true
+                proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            }
         }
         release {
             // Shrinks the APK (code and resources) under the 25 MiB a Cloudflare static file may weigh.

@@ -9,9 +9,10 @@
 // one point every 2 × N s of the ride; the elevation gain stays right, the speeds shown are N times too high.
 // Ctrl+C stops the replay. The barometer is set back to sea level (1013.25 hPa) at the end.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
+import { ADB } from "./adb.ts";
 // @ts-expect-error plain JS module of the tracking page, no type declarations
 import { elevationGain } from "../server/public/stats.js";
 
@@ -37,18 +38,6 @@ if (!file || !(speed > 0)) {
   console.error("Usage: node tools/replay-gpx-emulator.ts <file.gpx> [--speed <factor, default 3>]");
   process.exit(1);
 }
-
-/** The adb of the Windows Android SDK (the emulator runs on Windows, see tools/emulator.sh), or ADB, or `adb`. */
-function findAdb(): string {
-  if (process.env.ADB) return process.env.ADB;
-  const users = "/mnt/c/Users";
-  for (const user of existsSync(users) ? readdirSync(users) : []) {
-    const adb = `${users}/${user}/AppData/Local/Android/Sdk/platform-tools/adb.exe`;
-    if (existsSync(adb)) return adb;
-  }
-  return "adb";
-}
-const ADB = findAdb();
 
 /** Sends a command to the emulator console. */
 function emulator(...command: string[]): void {

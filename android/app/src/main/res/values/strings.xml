@@ -17,6 +17,8 @@
 
     <!-- Discreet line below the start button when a newer version of the app is published (US19) -->
     <string name="tracking_update_available">Nouvelle version disponible · Mettre à jour</string>
+    <!-- Bottom of the home screen: %s is the installed version, its date and commit, e.g. "2026.12.03 (1b96611)" -->
+    <string name="tracking_version">Version %s</string>
     <!-- Home: contacts to notify by SMS at start (US20) -->
     <string name="tracking_contacts_title">Prévenir au départ</string>
     <!-- Shown next to "+" while no contact has been added -->

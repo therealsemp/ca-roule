@@ -53,6 +53,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -86,6 +88,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.caroule.BuildConfig
 import app.caroule.R
 import app.caroule.adapter.inbound.TrackingService
 import app.caroule.domain.model.Contact
@@ -256,10 +259,42 @@ private fun HomeContent(
             }
             // The free space goes below the button, then the hills keep their own room.
             Spacer(Modifier.weight(0.3f))
-            Spacer(Modifier.height(170.dp))
+            VersionBehindCyclist()
         }
     }
 }
+
+/**
+ * The room of the hills, with the version of the app hidden below the cyclist: tapping the cyclist 5 times in a row
+ * shows it (the date and commit of the deployment, "dev" for a local build), to know which build runs on a phone.
+ * Hidden, it keeps its place, so that nothing moves when it shows.
+ */
+@Composable
+private fun VersionBehindCyclist() {
+    var shown by rememberSaveable { mutableStateOf(false) }
+    var taps by remember { mutableIntStateOf(0) }
+    var lastTapAt by remember { mutableLongStateOf(0L) }
+    // Over the cyclist, in the middle of the hills.
+    Box(
+        Modifier.width(140.dp).height(170.dp).clickable(interactionSource = null, indication = null) {
+            val now = System.currentTimeMillis()
+            taps = if (now - lastTapAt < TAP_IN_A_ROW_MS) taps + 1 else 1
+            lastTapAt = now
+            if (taps >= TAPS_TO_SHOW_VERSION) shown = true
+        },
+    )
+    Text(
+        stringResource(R.string.tracking_version, BuildConfig.VERSION_NAME),
+        style = MaterialTheme.typography.labelSmall,
+        color = Color.White.copy(alpha = if (shown) 0.6f else 0f),
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+}
+
+private const val TAPS_TO_SHOW_VERSION = 5
+
+/** Longest pause between two taps that still counts them in a row. */
+private const val TAP_IN_A_ROW_MS = 600L
 
 /** The contacts to notify, the problem of the last start if any, and the start button. */
 @Composable

@@ -8,6 +8,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { appVersion, versionJson } from "./app-version.ts";
 import { ROOT, readProperties, updateProperties } from "./caroule-properties.ts";
 
 const SERVER = join(ROOT, "server");
@@ -60,20 +61,10 @@ async function workerUrl(): Promise<string | null> {
   return result?.subdomain ? `https://${WORKER}.${result.subdomain}.workers.dev` : null;
 }
 
-/**
- * The version of the app built now (US19). The number always increases, as Android requires for an update: the
- * minutes since 2020-01-01. The name says when and from which commit: "2026.12.03 (1b96611)".
- */
-function appVersion(): { versionCode: number; versionName: string } {
-  const now = new Date();
-  const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
-  const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join(".");
-  return { versionCode: Math.floor((now.getTime() - Date.UTC(2020, 0, 1)) / 60_000), versionName: `${date} (${commit})` };
-}
-
 /** Builds the signed release app for [serverUrl] and puts it in the website's files, with its version. */
 function buildApp(serverUrl: string): void {
-  const { versionCode, versionName } = appVersion();
+  const version = appVersion();
+  const { versionCode, versionName } = version;
   console.log(`Building the app ${versionName} for ${serverUrl}…`);
   execFileSync(
     "./gradlew",
@@ -83,8 +74,7 @@ function buildApp(serverUrl: string): void {
   const appDirectory = join(SERVER, "public", "app");
   mkdirSync(appDirectory, { recursive: true });
   copyFileSync(join(ANDROID, "app", "build", "outputs", "apk", "release", "app-release.apk"), join(appDirectory, "caroule.apk"));
-  // Read by the installed apps at launch, to offer the update (docs/api.md).
-  writeFileSync(join(appDirectory, "version.json"), JSON.stringify({ versionCode, versionName, apkUrl: "/app/caroule.apk" }) + "\n");
+  writeFileSync(join(appDirectory, "version.json"), versionJson(version));
 }
 
 let serverUrl = await workerUrl();

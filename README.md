@@ -119,6 +119,9 @@ The server address is fixed at build time: `http://localhost:8787` by default, o
 
 - Emulator: `tools/emulator.sh` builds, installs and starts the app, and forwards the emulator's `localhost:8787`
   to the local server (`adb reverse`). From WSL it uses the Windows `adb.exe`.
+- An update on the emulator (US19): `node tools/publish-local-app.ts --install` installs a debug build numbered by
+  date; later, `node tools/publish-local-app.ts` publishes a newer one on the local server (`server/public/app/`),
+  which the app offers at its next launch. Delete `server/public/app/version.json` to stop offering it.
 - A ride on the emulator: `node tools/replay-gpx-emulator.ts <file.gpx> [--speed 3]` moves the emulator along
   the GPX track, setting its GPS position and its barometer from each point's altitude (`<ele>`); start the ride in
   the app. At the end, it prints the elevation gain of the GPX, to compare with the tracking page. Personal tracks

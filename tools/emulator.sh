@@ -21,7 +21,8 @@ fi
 
 if [ "${1:-}" != "--no-build" ]; then ./gradlew -q assembleDebug; fi
 
-"$ADB" install -r "$(wslpath -w app/build/outputs/apk/debug/app-debug.apk)"
+# -d: the installed app may be newer (tools/publish-local-app.ts numbers builds by date); a debug app may go back.
+"$ADB" install -r -d "$(wslpath -w app/build/outputs/apk/debug/app-debug.apk)"
 "$ADB" reverse tcp:8787 tcp:8787
 "$ADB" shell monkey -p app.caroule -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 echo "Started. Server URL in the app: http://localhost:8787"
