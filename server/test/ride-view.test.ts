@@ -22,6 +22,7 @@ const ride = (overrides = {}) => ({ cyclist: "Julien", startedAt: T9H, endedAt: 
 const stats = (firstT: number | null, lastT: number | null) => ({
   distanceM: 0,
   avgSpeedKmh: null,
+  elevationGainM: null,
   firstT,
   lastT,
 });
@@ -57,18 +58,36 @@ describe("formatting", () => {
 
 describe("describeStats", () => {
   it("shows dashes before the first point", () => {
-    expect(describeStats({ distanceM: 0, avgSpeedKmh: null, firstT: null, lastT: null })).toEqual({
+    expect(describeStats({ distanceM: 0, avgSpeedKmh: null, elevationGainM: null, firstT: null, lastT: null })).toEqual({
       distance: "0,0 km",
       duration: "–",
       speed: "–",
+      elevationGain: "–",
+      elevationGainNote: null,
+    });
+  });
+
+  it("says when the phone does not measure the altitude", () => {
+    expect(describeStats({ distanceM: 1000, avgSpeedKmh: 20, elevationGainM: null, firstT: 0, lastT: 3 * MIN })).toMatchObject({
+      elevationGain: "–",
+      elevationGainNote: "non mesuré par le téléphone",
+    });
+  });
+
+  it("shows an elevation gain of 0 m", () => {
+    expect(describeStats({ distanceM: 1000, avgSpeedKmh: 20, elevationGainM: 0, firstT: 0, lastT: 3 * MIN })).toMatchObject({
+      elevationGain: "0 m",
+      elevationGainNote: null,
     });
   });
 
   it("formats distance, duration and speed in French", () => {
-    expect(describeStats({ distanceM: 26_800, avgSpeedKmh: 28.43, firstT: 0, lastT: 72 * MIN })).toEqual({
+    expect(describeStats({ distanceM: 26_800, avgSpeedKmh: 28.43, elevationGainM: 1234.6, firstT: 0, lastT: 72 * MIN })).toEqual({
       distance: "26,8 km",
       duration: "1 h 12",
       speed: "28,4 km/h",
+      elevationGain: "1\u202f235 m",
+      elevationGainNote: null,
     });
   });
 });

@@ -6,7 +6,7 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
 
 - Naming: full, explicit names everywhere in code, SQL and URLs (`TrackPointPacket`, table `track_point_packet`,
   `/track-point-packets`). Only JSON attribute names that repeat per item, in API payloads and stored JSON, are
-  minimal to save space (`t`, `lat`, `lon`, `acc`, `p`); one-off JSON fields (`startedAt`) stay readable.
+  minimal to save space (`t`, `lat`, `lon`, `acc`, `alt`, `p`); one-off JSON fields (`startedAt`) stay readable.
 - A variable, property or parameter holding an object (a store, a repository, a use case, a port) is named after
   its type: `contactStore: ContactStore`, `smsSender: SmsSender`,
   `notifyContactsAtStartUseCase: NotifyContactsAtStartUseCase`. Not after what it handles (`contacts` reads as a
@@ -19,8 +19,9 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
 - `docs/specifications.md` lists the product rules (functional and design) that must always hold: check changes
   against it, and add to it any rule the user states.
 - API contract between server and app: no shared schema or generated code. Any change to a route or a JSON format
-  updates, in the same commit, `docs/api.md`, the server API tests (`server/test/api.test.ts`) and the app's
-  `HttpCaRouleApiTest`, both asserting the exact JSON.
+  updates, in the same commit, `docs/api.md`, the server API tests (`server/test/api.test.ts`), the private DTOs of
+  the app's `HttpCaRouleApi` (never a domain model serialized as is) and its `HttpCaRouleApiTest`, both tests
+  asserting the exact JSON.
 
 ## Server (`server/`)
 

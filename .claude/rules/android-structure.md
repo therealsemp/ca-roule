@@ -11,9 +11,10 @@ Packages under `app.caroule`:
 domain/            the app's logic, plain Kotlin
   model/           immutable data classes: TrackPoint, TrackPointPacket, RideInProgress, User, Account,
                    RideStatus (the ride in progress, its figures and the problem to show, with its transitions:
-                   rideStarted, sent, rideEnded…), RideStats, Contact, SmsDelivery
+                   rideStarted, sent, rideEnded…), RideEvent (RideStarted, RideEnded: what happened, delivered
+                   once to the adapters that react to it), RideStats, Contact, SmsDelivery
   port/            interfaces the domain needs from the outside (outbound ports): CaRouleApi, RideInProgressStore,
-                   TrackPointPacketQueue, AccountStore, ContactStore, SmsSender
+                   TrackPointPacketQueue, AccountStore, ContactStore, SmsSender, AltitudeProvider
   usecase/         an action triggered from outside (a screen, the tracking service), one class each, named
                    `<Action>UseCase`: StartRide, ResumeRide, RecordTrackPoint, SendTrackPoints, StopRide,
                    ReportRideProblem, CheckSignIn, SignInWithGoogle, AddContact, RemoveContact,
@@ -23,22 +24,27 @@ adapter/
   inbound/         Android entry points that drive the use cases: TrackingService (GPS, timers, notification)
   outbound/        implementations of the ports, flat: HttpCaRouleApi, SharedPreferencesRideInProgressStore,
                    SharedPreferencesAccountStore, SharedPreferencesContactStore, FileTrackPointPacketQueue,
-                   AndroidSmsSender
+                   AndroidSmsSender, BarometerAltitudeProvider
 ui/                Compose screens and MainActivity; ui/theme/ the brand theme (colours of track.css, Manrope font).
                    An inbound adapter too, kept apart by Android convention
 CaRouleApp.kt      wiring: the only place that creates adapters and plugs them into the ports; it also creates
                    the objects shared by the use cases: the flows they publish (MutableStateFlow<RideStatus>,
-                   MutableStateFlow<List<Contact>>, observed as StateFlows by the service and the screens) and the
+                   MutableStateFlow<List<Contact>>, observed as StateFlows by the service and the screens; the
+                   MutableSharedFlow<RideEvent>, collected by the adapters that react to rides) and the
                    Mutex the ride use cases hold while calling the server
 ```
 
 Dependency rules:
-- `domain` imports only `domain`, the Kotlin/Java standard library, kotlinx.coroutines and kotlinx.serialization
-  annotations. Never `android.*`, `androidx.*`, OkHttp, or `adapter`/`ui`.
+- `domain` imports only `domain`, the Kotlin/Java standard library and kotlinx.coroutines. Never `android.*`,
+  `androidx.*`, OkHttp, kotlinx.serialization, or `adapter`/`ui`.
 - No interface for a use case: the `…UseCase` classes are the inbound ports.
 - An outbound adapter implements a port and is named after its technology and the port: `<Tech><Port>`
   (`HttpCaRouleApi`, `FileTrackPointPacketQueue`, `SharedPreferencesRideInProgressStore`). Its DTOs and JSON details
   stay private to it.
+- A domain model is never serialized as is: each adapter that reads or writes JSON (the API, a stored file) has
+  its own private `@Serializable` DTOs, every field named with `@SerialName` (the JSON name of `docs/api.md`, the
+  property a full name: `@SerialName("alt") val altitude`), and converts them to and from the models. A new field
+  of the API therefore shows in the adapter's DTO, in `docs/api.md` and in the adapter's test with the exact JSON.
 - State lives in the ports (the ride and its points in RideInProgressStore, the signed-in account in
   AccountStore) or in the published RideStatus, never in a use case: a use case keeps nothing between two calls. Inbound adapters
   drive the use cases and the UI observes the status. The domain reports problems as types (`RideProblem`), the

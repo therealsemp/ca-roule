@@ -13,7 +13,8 @@ Guiding principle: simple tracking to reassure loved ones, not a sports platform
 
 ## Out of scope
 
-- Sports analysis (elevation, heart rate, segments), already covered by the watch.
+- Sports analysis (elevation profile, slope, heart rate, segments), already covered by the watch. The elevation gain
+  alone is shown (US15).
 - Open sign-up and account management.
 - iOS app.
 - Ride history.

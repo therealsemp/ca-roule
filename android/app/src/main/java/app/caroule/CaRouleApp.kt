@@ -2,14 +2,17 @@ package app.caroule
 
 import android.app.Application
 import app.caroule.adapter.outbound.AndroidSmsSender
+import app.caroule.adapter.outbound.BarometerAltitudeProvider
 import app.caroule.adapter.outbound.SharedPreferencesAccountStore
 import app.caroule.adapter.outbound.FileTrackPointPacketQueue
 import app.caroule.adapter.outbound.HttpCaRouleApi
 import app.caroule.adapter.outbound.SharedPreferencesRideInProgressStore
 import app.caroule.adapter.outbound.SharedPreferencesContactStore
 import app.caroule.domain.model.Contact
+import app.caroule.domain.model.RideEvent
 import app.caroule.domain.model.RideStatus
 import app.caroule.domain.port.AccountStore
+import app.caroule.domain.port.AltitudeProvider
 import app.caroule.domain.port.RideInProgressStore
 import app.caroule.domain.port.CaRouleApi
 import app.caroule.domain.port.ContactStore
@@ -28,6 +31,10 @@ import app.caroule.domain.usecase.StartRideUseCase
 import app.caroule.domain.usecase.StopRideUseCase
 import java.io.File
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,6 +61,17 @@ class CaRouleApp : Application() {
     private val trackPointPacketQueue: TrackPointPacketQueue by lazy { FileTrackPointPacketQueue(File(filesDir, "packets")) }
     private val rideInProgressStore: RideInProgressStore by lazy { SharedPreferencesRideInProgressStore(this) }
 
+    /** Created at launch (onCreate): it listens to the ride events, and must not miss the first ride's start. */
+    private lateinit var altitudeProvider: AltitudeProvider
+
+    /** For the adapters that react to the ride events; lives as long as the app. */
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    override fun onCreate() {
+        super.onCreate()
+        altitudeProvider = BarometerAltitudeProvider(this, rideEventFlow, applicationScope)
+    }
+
     // --- Domain ----------------------------------------------------------------------------
 
     /** The status of the ride, published by the use cases. */
@@ -62,20 +80,26 @@ class CaRouleApp : Application() {
     /** Observed by the tracking service (notification) and the screens. */
     val rideStatusFlow: StateFlow<RideStatus> = mutableRideStatusFlow.asStateFlow()
 
+    /**
+     * Ride events (started, ended), published by the use cases. A buffer, so that publishing never waits for the
+     * subscribers; no replay: an event reaches only those listening at that moment.
+     */
+    private val rideEventFlow = MutableSharedFlow<RideEvent>(extraBufferCapacity = 8)
+
     /** Held by the use cases that call the server about the ride, so that starting, sending and stopping never overlap. */
     private val rideMutex = Mutex()
 
     private val trackPointPacketSender by lazy { TrackPointPacketSender(caRouleApi, trackPointPacketQueue, rideInProgressStore) }
 
     val startRideUseCase by lazy {
-        StartRideUseCase(caRouleApi, trackPointPacketQueue, rideInProgressStore, mutableRideStatusFlow, rideMutex)
+        StartRideUseCase(caRouleApi, trackPointPacketQueue, rideInProgressStore, mutableRideStatusFlow, rideEventFlow, rideMutex)
     }
-    val resumeRideUseCase by lazy { ResumeRideUseCase(trackPointPacketQueue, rideInProgressStore, mutableRideStatusFlow) }
-    val recordTrackPointUseCase by lazy { RecordTrackPointUseCase(rideInProgressStore, mutableRideStatusFlow) }
+    val resumeRideUseCase by lazy { ResumeRideUseCase(trackPointPacketQueue, rideInProgressStore, mutableRideStatusFlow, rideEventFlow) }
+    val recordTrackPointUseCase by lazy { RecordTrackPointUseCase(rideInProgressStore, altitudeProvider, mutableRideStatusFlow) }
     val sendTrackPointsUseCase by lazy {
-        SendTrackPointsUseCase(trackPointPacketSender, trackPointPacketQueue, mutableRideStatusFlow, rideMutex)
+        SendTrackPointsUseCase(trackPointPacketSender, trackPointPacketQueue, mutableRideStatusFlow, rideEventFlow, rideMutex)
     }
-    val stopRideUseCase by lazy { StopRideUseCase(caRouleApi, rideInProgressStore, trackPointPacketSender, mutableRideStatusFlow, rideMutex) }
+    val stopRideUseCase by lazy { StopRideUseCase(caRouleApi, rideInProgressStore, trackPointPacketSender, mutableRideStatusFlow, rideEventFlow, rideMutex) }
     val reportRideProblemUseCase by lazy { ReportRideProblemUseCase(mutableRideStatusFlow) }
     val checkSignInUseCase by lazy { CheckSignInUseCase(caRouleApi, accountStore, rideStatusFlow) }
     val signInWithGoogleUseCase by lazy { SignInWithGoogleUseCase(caRouleApi, accountStore, mutableRideStatusFlow) }

@@ -1,11 +1,13 @@
 package app.caroule.domain.usecase
 
+import app.caroule.domain.model.RideEvent
 import app.caroule.domain.model.RideProblem
 import app.caroule.domain.model.RideStatus
 import app.caroule.domain.port.TokenRejectedException
 import app.caroule.domain.port.TrackPointPacketQueue
 import app.caroule.domain.service.FlushResult
 import app.caroule.domain.service.TrackPointPacketSender
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -16,6 +18,7 @@ class SendTrackPointsUseCase(
     private val trackPointPacketSender: TrackPointPacketSender,
     private val trackPointPacketQueue: TrackPointPacketQueue,
     private val rideStatusFlow: MutableStateFlow<RideStatus>,
+    private val rideEventFlow: MutableSharedFlow<RideEvent>,
     private val rideMutex: Mutex,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
@@ -31,6 +34,7 @@ class SendTrackPointsUseCase(
             result == FlushResult.RideEnded -> {
                 trackPointPacketSender.forgetRide()
                 rideStatusFlow.update { it.rideEnded() }
+                rideEventFlow.tryEmit(RideEvent.RideEnded)
             }
             result == FlushResult.Done -> rideStatusFlow.update { it.sent(clock()) }
             result is FlushResult.Failed && result.error is TokenRejectedException ->

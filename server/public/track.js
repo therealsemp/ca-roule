@@ -96,6 +96,9 @@ function render() {
   $("distance").textContent = figures.distance;
   $("duration").textContent = figures.duration;
   $("speed").textContent = figures.speed;
+  $("elevation-gain").textContent = figures.elevationGain;
+  $("elevation-gain-note").hidden = figures.elevationGainNote === null;
+  $("elevation-gain-note").textContent = figures.elevationGainNote ?? "";
 
   const latLngs = stats.points.map((p) => [p.lat, p.lon]);
   casing.setLatLngs(latLngs);

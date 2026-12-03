@@ -1,5 +1,6 @@
 package app.caroule.domain.usecase
 
+import app.caroule.domain.model.RideEvent
 import app.caroule.domain.model.RideInProgress
 import app.caroule.domain.model.RideProblem
 import app.caroule.domain.model.RideStatus
@@ -42,5 +43,16 @@ class StartRideUseCaseTest {
         startRideUseCase.start()
         assertNull(startRideUseCase.start())
         assertEquals(1, caRouleApi.created)
+    }
+
+    @Test
+    fun `start publishes RideStarted, and nothing when no ride is started`() = runTest {
+        caRouleApi.online = false
+        startRideUseCase.start()
+        assertEquals(emptyList<RideEvent>(), trackingTestWiring.rideEvents)
+
+        caRouleApi.online = true
+        startRideUseCase.start()
+        assertEquals(listOf(RideEvent.RideStarted), trackingTestWiring.rideEvents)
     }
 }

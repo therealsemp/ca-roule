@@ -39,7 +39,7 @@ The app pushes its packets to the Worker; every 30 s the follower's browser fetc
 | user | id, email, first_name, created_at | Created with the admin script; email identifies the user, first_name is shown to followers |
 | token | token_hash, user_id, created_at | API tokens (SHA-256 hashes); several per user allowed |
 | ride | id, user_id, started_at, ended_at | id = 128 random bits, also the share link; empty ended_at = in progress |
-| track_point_packet | ride_id, t, received_at, points (JSON: `{t, lat, lon, acc}` per point) | Primary key (ride_id, t), t = time of the first point; one row per upload |
+| track_point_packet | ride_id, t, received_at, points (JSON: `{t, lat, lon, acc, alt}` per point, `alt` only when measured) | Primary key (ride_id, t), t = time of the first point; one row per upload |
 
 Scheduled jobs (`server/src/jobs/`), run by a Cron Trigger twice a day: `end-forgotten-rides` ends the rides
 still in progress 12 h after their start (US10), `purge-old-rides` deletes the rides ended more than 7 days ago,
@@ -66,6 +66,8 @@ Reference: [api.md](api.md).
 - **Start**: timestamp of the first point.
 - **Distance**: sum of haversine distances between consecutive points, ignoring points with accuracy worse than 30 m; no speed filter.
 - **Average speed**: distance divided by elapsed time; optionally, over moving time only (above 3 km/h).
+- **Elevation gain** (US15): from the barometric altitudes of all the points, whatever their GPS accuracy, a
+  climb counting once it reaches 3 m; a dash when the ride has no altitude.
 - **Latest news**: time of the last point, with a visible alert after 5 min without a new packet.
 - Thresholds are starting values, to be tuned on real rides. 7,200 points are computed instantly in a browser.
 

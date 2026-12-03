@@ -224,6 +224,20 @@ describe("rides", () => {
     ]);
   });
 
+  it("keeps the altitude when given, and accepts a missing or null one (US15)", async () => {
+    const ride = await startRide();
+    await sendTrackPointPacket(ride.id, [
+      { t: 1000, lat: 45, lon: 5, acc: 4, alt: 212.5 },
+      { t: 2000, lat: 45, lon: 5, acc: 4, alt: -3 },
+      { t: 3000, lat: 45, lon: 5, acc: 4, alt: null },
+    ]);
+    expect((await view(ride.id)).packets[0]!.p).toEqual([
+      { t: 1000, lat: 45, lon: 5, acc: 4, alt: 212.5 },
+      { t: 2000, lat: 45, lon: 5, acc: 4, alt: -3 },
+      { t: 3000, lat: 45, lon: 5, acc: 4 },
+    ]);
+  });
+
   it("rejects invalid packets", async () => {
     const ride = await startRide();
     const invalid = [
@@ -232,6 +246,7 @@ describe("rides", () => {
       { p: [{ t: 1000, lat: 45 }] },
       { p: [{ t: "x", lat: 45, lon: 5 }] },
       { p: [{ t: 1000, lat: 45, lon: 5, acc: -1 }] },
+      { p: [{ t: 1000, lat: 45, lon: 5, alt: "212" }] },
       { p: [[1000, 45, 5, 5]] },
       { points: [{ t: 1000, lat: 45, lon: 5 }] },
       "not an object",

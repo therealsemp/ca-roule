@@ -6,8 +6,8 @@ decided.
 
 ## Scope
 
-- Simple tracking to reassure loved ones, not a sports platform: no ride history, no sports analysis, no group
-  view, no permanent link per cyclist, no iOS app.
+- Simple tracking to reassure loved ones, not a sports platform: no ride history, no sports analysis (the
+  elevation gain is the only exception), no group view, no permanent link per cyclist, no iOS app.
 - A small, closed group of cyclists: no open sign-up; the administrator creates the users.
 - Everything runs on free tiers (Cloudflare Workers + D1).
 - Everything shown to users is in French (app and tracking page); docs, code and commits are in English.
@@ -43,6 +43,11 @@ decided.
   - points with an accuracy worse than 30 m are ignored;
   - a point not later than the previous kept point is ignored;
   - no speed filter.
+- The altitude comes only from the phone's barometer, never from the GPS (too noisy); without a barometer, points
+  have no altitude. The tracking page computes the elevation gain (neither the app nor the server) as soon as a
+  point has an altitude, even if it is 0 m: from every point with an altitude, whatever its GPS accuracy, ignoring
+  only a point not later than the previous one. A climb counts once it reaches 3 m above the lowest altitude since
+  the last counted climb (barometer noise).
 - Stopping sends the remaining points, then ends the ride; the phone forgets the ride even if the server cannot
   be reached.
 - A ride still in progress 12 h after its start is ended by the server (forgotten ride), at the time of its last
@@ -54,7 +59,9 @@ decided.
 
 - Public, no account: the link is enough.
 - Shows the track, the current position, start time, distance, duration, average speed and how long ago the last
-  position was received; the start time shown is the first point's.
+  position was received; the start time shown is the first point's. Also the elevation gain, always: a dash
+  without altitude, with "non mesuré par le téléphone" once the ride has points (two rows of two figures on a
+  phone).
 - States, each with its own banner: waiting for the first position, live, no news (no new point for more than
   5 min), interrupted (no new point for more than 2 h, never shown as finished), finished (with its end time and
   the full track), connection problem, ride unavailable (unknown or deleted).

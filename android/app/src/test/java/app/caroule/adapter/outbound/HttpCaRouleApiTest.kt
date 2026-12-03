@@ -32,7 +32,7 @@ class HttpCaRouleApiTest {
     @After
     fun tearDown() = mockWebServer.close()
 
-    private val packet = TrackPointPacket(listOf(TrackPoint(1000, 45.5, 5.25, 4.0), TrackPoint(2000, -12.0, 170.0, null)))
+    private val packet = TrackPointPacket(listOf(TrackPoint(1000, 45.5, 5.25, 4.0, alt = 212.4), TrackPoint(2000, -12.0, 170.0, null)))
 
     private fun respond(code: Int, body: String = "") =
         mockWebServer.enqueue(MockResponse.Builder().code(code).body(body).build())
@@ -99,13 +99,13 @@ class HttpCaRouleApiTest {
     }
 
     @Test
-    fun `sendTrackPointPacket posts the points as JSON objects`() = runTest {
+    fun `sendTrackPointPacket posts the points as JSON objects, the altitude only when measured`() = runTest {
         respond(204)
         assertEquals(SendResult.ACCEPTED, httpCaRouleApi.sendTrackPointPacket("abc", packet))
         val request = mockWebServer.takeRequest()
         assertEquals("/api/rides/abc/track-point-packets", request.target)
         assertEquals(
-            """{"p":[{"t":1000,"lat":45.5,"lon":5.25,"acc":4.0},{"t":2000,"lat":-12.0,"lon":170.0,"acc":null}]}""",
+            """{"p":[{"t":1000,"lat":45.5,"lon":5.25,"acc":4.0,"alt":212.4},{"t":2000,"lat":-12.0,"lon":170.0,"acc":null}]}""",
             request.body?.utf8(),
         )
     }

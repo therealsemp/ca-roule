@@ -1,15 +1,17 @@
 package app.caroule.domain.usecase
 
+import app.caroule.domain.model.RideEvent
 import app.caroule.domain.model.RideInProgress
 import app.caroule.domain.model.RideProblem
 import app.caroule.domain.model.RideStatus
 import app.caroule.domain.model.RideStatus.Phase
 import app.caroule.domain.model.moveFrom
-import app.caroule.domain.port.RideInProgressStore
 import app.caroule.domain.port.CaRouleApi
+import app.caroule.domain.port.RideInProgressStore
 import app.caroule.domain.port.TokenRejectedException
 import app.caroule.domain.port.TrackPointPacketQueue
 import java.io.IOException
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -21,6 +23,7 @@ class StartRideUseCase(
     private val trackPointPacketQueue: TrackPointPacketQueue,
     private val rideInProgressStore: RideInProgressStore,
     private val rideStatusFlow: MutableStateFlow<RideStatus>,
+    private val rideEventFlow: MutableSharedFlow<RideEvent>,
     private val rideMutex: Mutex,
 ) {
     /**
@@ -43,6 +46,7 @@ class StartRideUseCase(
             rideInProgressStore.clear()
             rideInProgressStore.save(rideInProgress)
             rideStatusFlow.update { it.rideStarted(rideInProgress) }
+            rideEventFlow.tryEmit(RideEvent.RideStarted)
             rideInProgress
         }
     }

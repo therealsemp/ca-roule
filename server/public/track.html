@@ -39,6 +39,9 @@
         <path d="m12 14 4-4" />
         <path d="M3.34 19a10 10 0 1 1 17.32 0" />
       </symbol>
+      <symbol id="i-mountain" viewBox="0 0 24 24">
+        <path d="m8 3 4 8 5-5 5 15H2L8 3z" />
+      </symbol>
       <symbol id="i-bike" viewBox="0 0 24 24">
         <circle cx="18.5" cy="17.5" r="3.5" />
         <circle cx="5.5" cy="17.5" r="3.5" />
@@ -112,6 +115,13 @@
             <svg class="icon"><use href="#i-gauge" /></svg>
             <strong id="speed">–</strong>
             <span>Vitesse moy.</span>
+          </div>
+          <div class="stat">
+            <svg class="icon"><use href="#i-mountain" /></svg>
+            <strong id="elevation-gain">–</strong>
+            <span>Dénivelé&nbsp;+</span>
+            <!-- When the cyclist's phone has no barometer (US15). -->
+            <small id="elevation-gain-note" hidden></small>
           </div>
         </section>
 

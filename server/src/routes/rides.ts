@@ -49,7 +49,7 @@ rideRoutes.post("/:id/stop", async (c) => {
 const MAX_POINTS_PER_TRACK_POINT_PACKET = 1000;
 
 /**
- * Converts the body of `POST /:id/track-point-packets` (`{p: [{t, lat, lon, acc}, …]}`, docs/api.md) into a
+ * Converts the body of `POST /:id/track-point-packets` (`{p: [{t, lat, lon, acc, alt}, …]}`, docs/api.md) into a
  * packet, identified by the time of its earliest point. Returns an error message if the body is invalid.
  */
 function toTrackPointPacket(body: unknown): TrackPointPacket | string {
@@ -71,7 +71,7 @@ function toTrackPointPacket(body: unknown): TrackPointPacket | string {
 /** Keeps only the known fields, so unexpected data is never stored. */
 function toTrackPoint(item: unknown): TrackPoint | null {
   if (typeof item !== "object" || item === null) return null;
-  const { t, lat, lon, acc = null } = item as Record<string, unknown>;
+  const { t, lat, lon, acc = null, alt = null } = item as Record<string, unknown>;
   const valid =
     Number.isSafeInteger(t) &&
     (t as number) > 0 &&
@@ -81,8 +81,13 @@ function toTrackPoint(item: unknown): TrackPoint | null {
     isFiniteNumber(lon) &&
     lon >= -180 &&
     lon <= 180 &&
-    (acc === null || (isFiniteNumber(acc) && acc >= 0));
-  return valid ? { t: t as number, lat: lat as number, lon: lon as number, acc: acc as number | null } : null;
+    (acc === null || (isFiniteNumber(acc) && acc >= 0)) &&
+    (alt === null || isFiniteNumber(alt));
+  if (!valid) return null;
+  const point: TrackPoint = { t: t as number, lat: lat as number, lon: lon as number, acc: acc as number | null };
+  // Stored only when measured: most points of a phone without a barometer would otherwise carry "alt":null.
+  if (alt !== null) point.alt = alt as number;
+  return point;
 }
 
 function isFiniteNumber(v: unknown): v is number {

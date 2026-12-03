@@ -2,6 +2,7 @@ package app.caroule.adapter.outbound
 
 import app.caroule.domain.model.Account
 import app.caroule.domain.model.RideInProgress
+import app.caroule.domain.model.TrackPoint
 import app.caroule.domain.model.TrackPointPacket
 import app.caroule.domain.model.User
 import app.caroule.domain.port.CaRouleApi
@@ -12,6 +13,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -45,7 +47,27 @@ class HttpCaRouleApi(
 
     /** Response of `POST /api/auth/google`. */
     @Serializable
-    private data class CreatedToken(val token: String, val user: User)
+    private data class CreatedToken(val token: String, val user: UserBody)
+
+    /** A user, in `POST /api/auth/google` and `GET /api/users/me`. */
+    @Serializable
+    private data class UserBody(val id: Int, val email: String, val firstName: String) {
+        fun toUser() = User(id, email, firstName)
+    }
+
+    /** Body of `POST /api/rides/:id/track-point-packets` (docs/api.md, short JSON names). */
+    @Serializable
+    private data class TrackPointPacketBody(@SerialName("p") val points: List<TrackPointBody>)
+
+    /** A `TrackPoint` of docs/api.md; [altitude] is left out of the JSON when null (not encoded at its default). */
+    @Serializable
+    private data class TrackPointBody(
+        @SerialName("t") val time: Long,
+        @SerialName("lat") val latitude: Double,
+        @SerialName("lon") val longitude: Double,
+        @SerialName("acc") val accuracy: Double?,
+        @SerialName("alt") val altitude: Double? = null,
+    )
 
     private val json = Json { ignoreUnknownKeys = true }
     private val jsonType = "application/json".toMediaType()
@@ -55,19 +77,20 @@ class HttpCaRouleApi(
         try {
             val body = json.encodeToString(GoogleSignIn(googleIdToken)).toRequestBody(jsonType)
             call("POST", "/api/auth/google", body, authenticated = false) { decode<CreatedToken>(it) }
-                .let { Account(it.token, it.user) }
+                .let { Account(it.token, it.user.toUser()) }
         } catch (e: HttpException) {
             if (e.status == 403) throw UnknownEmailException(e.message.orEmpty()) else throw e
         }
 
-    override suspend fun me(): User = call("GET", "/api/users/me", timeoutSeconds = ME_TIMEOUT_SECONDS) { decode(it) }
+    override suspend fun me(): User = call("GET", "/api/users/me", timeoutSeconds = ME_TIMEOUT_SECONDS) { decode<UserBody>(it).toUser() }
 
     override suspend fun createRide(): RideInProgress =
         call("POST", "/api/rides", emptyBody) { decode<CreatedRide>(it) }.let { RideInProgress(it.id, it.shareUrl, it.startedAt) }
 
     override suspend fun sendTrackPointPacket(rideId: String, packet: TrackPointPacket): SendResult =
         try {
-            call("POST", "/api/rides/$rideId/track-point-packets", json.encodeToString(packet).toRequestBody(jsonType)) {}
+            val body = json.encodeToString(TrackPointPacketBody(packet.points.map { it.toBody() })).toRequestBody(jsonType)
+            call("POST", "/api/rides/$rideId/track-point-packets", body) {}
             SendResult.ACCEPTED
         } catch (e: HttpException) {
             when (e.status) {
@@ -80,6 +103,8 @@ class HttpCaRouleApi(
     override suspend fun stopRide(rideId: String) {
         call("POST", "/api/rides/$rideId/stop", emptyBody) {}
     }
+
+    private fun TrackPoint.toBody() = TrackPointBody(time = t, latitude = lat, longitude = lon, accuracy = acc, altitude = alt)
 
     private inline fun <reified T> decode(response: Response): T = json.decodeFromString(response.body.string())
 

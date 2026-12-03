@@ -286,8 +286,21 @@ h1 {
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   padding: 16px 4px;
+}
+
+/* Four figures do not fit side by side on a phone: two rows of two. */
+@media (max-width: 480px) {
+  .stats {
+    grid-template-columns: repeat(2, 1fr);
+    row-gap: 14px;
+  }
+
+  /* First of its row: no separator (beats `.stat + .stat`, further down). */
+  .stat + .stat:nth-child(odd) {
+    border-left: none;
+  }
 }
 
 .stat {
@@ -320,6 +333,12 @@ h1 {
   color: var(--muted);
   font-size: 0.85rem;
   font-weight: 600;
+}
+
+.stat small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.3;
 }
 
 /* --- Map --------------------------------------------------------------------------------- */

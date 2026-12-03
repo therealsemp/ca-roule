@@ -1,5 +1,6 @@
 package app.caroule.domain.usecase
 
+import app.caroule.domain.model.RideEvent
 import app.caroule.domain.model.RideProblem
 import app.caroule.domain.model.RideStatus
 import app.caroule.domain.model.RideStatus.Phase
@@ -61,5 +62,16 @@ class StopRideUseCaseTest {
         assertEquals(FlushResult.Done, stopRideUseCase.stop())
         assertEquals(emptyList<String>(), caRouleApi.stopped)
         assertNull(trackingTestWiring.rideStatus.problem)
+    }
+
+    @Test
+    fun `stop publishes RideEnded, even without the server, and nothing when idle`() = runTest {
+        stopRideUseCase.stop()
+        assertEquals(emptyList<RideEvent>(), trackingTestWiring.rideEvents)
+
+        rideWithOnePoint()
+        caRouleApi.online = false
+        stopRideUseCase.stop()
+        assertEquals(listOf(RideEvent.RideStarted, RideEvent.RideEnded), trackingTestWiring.rideEvents)
     }
 }

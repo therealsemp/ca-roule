@@ -1,14 +1,16 @@
 package app.caroule.domain.usecase
 
+import app.caroule.domain.model.RideEvent
 import app.caroule.domain.model.RideProblem
 import app.caroule.domain.model.RideStatus
 import app.caroule.domain.model.RideStatus.Phase
 import app.caroule.domain.model.moveFrom
-import app.caroule.domain.port.RideInProgressStore
 import app.caroule.domain.port.CaRouleApi
+import app.caroule.domain.port.RideInProgressStore
 import app.caroule.domain.service.FlushResult
 import app.caroule.domain.service.TrackPointPacketSender
 import java.io.IOException
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -20,6 +22,7 @@ class StopRideUseCase(
     private val rideInProgressStore: RideInProgressStore,
     private val trackPointPacketSender: TrackPointPacketSender,
     private val rideStatusFlow: MutableStateFlow<RideStatus>,
+    private val rideEventFlow: MutableSharedFlow<RideEvent>,
     private val rideMutex: Mutex,
 ) {
     /**
@@ -47,6 +50,7 @@ class StopRideUseCase(
             trackPointPacketSender.forgetRide()
             val problem = (result as? FlushResult.Failed)?.let { RideProblem.StopFailed(it.error.message) }
             rideStatusFlow.update { it.rideEnded(problem) }
+            rideEventFlow.tryEmit(RideEvent.RideEnded)
             result
         }
     }

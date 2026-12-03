@@ -54,4 +54,23 @@ class RecordTrackPointUseCaseTest {
         assertFalse(recordTrackPointUseCase.record(point(1)))
         assertEquals(0, trackingTestWiring.rideStatus.pointsSinceStart)
     }
+
+    @Test
+    fun `each point gets the altitude of the instant it is recorded`() = runTest {
+        trackingTestWiring.startRideUseCase.start()
+        trackingTestWiring.altitudeProvider.altitude = 212.4
+        recordTrackPointUseCase.record(point(1))
+        trackingTestWiring.altitudeProvider.altitude = 215.0
+        recordTrackPointUseCase.record(point(2))
+        trackingTestWiring.sendTrackPointsUseCase.send()
+        assertEquals(listOf(212.4, 215.0), trackingTestWiring.caRouleApi.sent.single().points.map { it.alt })
+    }
+
+    @Test
+    fun `without a barometer, points have no altitude`() = runTest {
+        trackingTestWiring.startRideUseCase.start()
+        recordTrackPointUseCase.record(point(1))
+        trackingTestWiring.sendTrackPointsUseCase.send()
+        assertEquals(null, trackingTestWiring.caRouleApi.sent.single().points.single().alt)
+    }
 }

@@ -1,12 +1,14 @@
 package app.caroule.domain.usecase
 
 import app.caroule.domain.model.Account
+import app.caroule.domain.model.RideEvent
 import app.caroule.domain.model.RideInProgress
 import app.caroule.domain.model.TrackPoint
 import app.caroule.domain.model.TrackPointPacket
 import app.caroule.domain.model.RideStatus
 import app.caroule.domain.model.User
 import app.caroule.domain.port.AccountStore
+import app.caroule.domain.port.AltitudeProvider
 import app.caroule.domain.port.RideInProgressStore
 import app.caroule.domain.port.CaRouleApi
 import app.caroule.domain.port.SendResult
@@ -15,6 +17,7 @@ import app.caroule.domain.port.UnknownEmailException
 import app.caroule.domain.port.TrackPointPacketQueue
 import app.caroule.domain.service.TrackPointPacketSender
 import java.io.IOException
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 
@@ -29,23 +32,29 @@ class TrackingTestWiring(
     clock: () -> Long = { 0 },
 ) {
     val trackPointPacketQueue = MemoryTrackPointPacketQueue()
+    val altitudeProvider = FakeAltitudeProvider()
     val rideStatusFlow = MutableStateFlow(RideStatus())
+    /** Replays everything, so that tests read the events published so far ([rideEvents]). */
+    val rideEventFlow = MutableSharedFlow<RideEvent>(replay = Int.MAX_VALUE)
     private val rideMutex = Mutex()
     private val trackPointPacketSender = TrackPointPacketSender(caRouleApi, trackPointPacketQueue, rideInProgressStore)
 
     val startRideUseCase =
-        StartRideUseCase(caRouleApi, trackPointPacketQueue, rideInProgressStore, rideStatusFlow, rideMutex)
-    val resumeRideUseCase = ResumeRideUseCase(trackPointPacketQueue, rideInProgressStore, rideStatusFlow)
-    val recordTrackPointUseCase = RecordTrackPointUseCase(rideInProgressStore, rideStatusFlow)
+        StartRideUseCase(caRouleApi, trackPointPacketQueue, rideInProgressStore, rideStatusFlow, rideEventFlow, rideMutex)
+    val resumeRideUseCase = ResumeRideUseCase(trackPointPacketQueue, rideInProgressStore, rideStatusFlow, rideEventFlow)
+    val recordTrackPointUseCase = RecordTrackPointUseCase(rideInProgressStore, altitudeProvider, rideStatusFlow)
     val sendTrackPointsUseCase =
-        SendTrackPointsUseCase(trackPointPacketSender, trackPointPacketQueue, rideStatusFlow, rideMutex, clock)
-    val stopRideUseCase = StopRideUseCase(caRouleApi, rideInProgressStore, trackPointPacketSender, rideStatusFlow, rideMutex)
+        SendTrackPointsUseCase(trackPointPacketSender, trackPointPacketQueue, rideStatusFlow, rideEventFlow, rideMutex, clock)
+    val stopRideUseCase = StopRideUseCase(caRouleApi, rideInProgressStore, trackPointPacketSender, rideStatusFlow, rideEventFlow, rideMutex)
     val reportRideProblemUseCase = ReportRideProblemUseCase(rideStatusFlow)
 
     val checkSignInUseCase = CheckSignInUseCase(caRouleApi, accountStore, rideStatusFlow)
     val signInWithGoogleUseCase = SignInWithGoogleUseCase(caRouleApi, accountStore, rideStatusFlow)
 
     val rideStatus get() = rideStatusFlow.value
+
+    /** The ride events published so far. */
+    val rideEvents get() = rideEventFlow.replayCache
 }
 
 /** An accurate point at time [t]. */
@@ -134,6 +143,11 @@ class MemoryTrackPointPacketQueue : TrackPointPacketQueue {
     }
     override fun size() = packets.size
     override fun clear() = packets.clear()
+}
+
+/** A phone whose altitude is [altitude]; null stands for a phone without a barometer. */
+class FakeAltitudeProvider(var altitude: Double? = null) : AltitudeProvider {
+    override fun currentAltitude() = altitude
 }
 
 class MemoryAccountStore(private var account: Account? = null) : AccountStore {

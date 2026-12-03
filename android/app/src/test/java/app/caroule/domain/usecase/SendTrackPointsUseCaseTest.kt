@@ -1,9 +1,10 @@
 package app.caroule.domain.usecase
 
-import app.caroule.domain.model.RideStats
-import app.caroule.domain.model.RideProblem
-import app.caroule.domain.model.RideStatus
+import app.caroule.domain.model.RideEvent
 import app.caroule.domain.model.RideInProgress
+import app.caroule.domain.model.RideProblem
+import app.caroule.domain.model.RideStats
+import app.caroule.domain.model.RideStatus
 import app.caroule.domain.model.RideStatus.Phase
 import app.caroule.domain.service.FlushResult
 import kotlinx.coroutines.test.runTest
@@ -138,5 +139,14 @@ class SendTrackPointsUseCaseTest {
         caRouleApi.rideEnded = false
         sendTrackPointsUseCase.send()
         assertEquals(emptyList<List<Long>>(), caRouleApi.sentTimes())
+    }
+
+    @Test
+    fun `a ride ended by the server publishes RideEnded`() = runTest {
+        trackingTestWiring.startRideUseCase.start()
+        recordTrackPointUseCase.record(point(1))
+        caRouleApi.rideEnded = true
+        sendTrackPointsUseCase.send()
+        assertEquals(listOf(RideEvent.RideStarted, RideEvent.RideEnded), trackingTestWiring.rideEvents)
     }
 }

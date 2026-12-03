@@ -13,6 +13,7 @@ export const INTERRUPTED_AFTER_MS = 2 * 60 * 60_000;
 // --- Formatting (French) ---------------------------------------------------------------------
 
 const number1 = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const number0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
 
 /** "11 h 42". `timeZone` defaults to the browser's; tests pass one explicitly. */
 export function formatTime(t, timeZone) {
@@ -42,7 +43,7 @@ export function ofName(name) {
 
 /**
  * @typedef {{ cyclist: string, startedAt: number, endedAt: number | null }} Ride
- * @typedef {{ distanceM: number, avgSpeedKmh: number | null, firstT: number | null, lastT: number | null }} Stats
+ * @typedef {{ distanceM: number, avgSpeedKmh: number | null, elevationGainM: number | null, firstT: number | null, lastT: number | null }} Stats
  */
 
 /**
@@ -57,12 +58,18 @@ export function ridePhase(ride, stats, now) {
   return silence > STALE_AFTER_MS ? "stale" : "live";
 }
 
-/** The three figures of the stats card. */
+/**
+ * The figures of the stats card. Without altitude, the elevation gain is a dash; once the ride has points, a note
+ * says the phone does not measure it (no barometer).
+ */
 export function describeStats(stats) {
+  const noAltitude = stats.elevationGainM === null;
   return {
     distance: `${number1.format(stats.distanceM / 1000)} km`,
     duration: stats.firstT === null ? "–" : formatDuration(stats.lastT - stats.firstT),
     speed: stats.avgSpeedKmh === null ? "–" : `${number1.format(stats.avgSpeedKmh)} km/h`,
+    elevationGain: noAltitude ? "–" : `${number0.format(stats.elevationGainM)} m`,
+    elevationGainNote: noAltitude && stats.lastT !== null ? "non mesuré par le téléphone" : null,
   };
 }
 

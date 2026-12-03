@@ -1,8 +1,14 @@
 // Ride statistics computed in the browser from raw points.
-// A point is {t: timestamp ms, lat, lon, acc: accuracy in metres or null}.
+// A point is {t: timestamp ms, lat, lon, acc: accuracy in metres or null, alt?: barometric altitude in metres}.
 
 /** Points less accurate than this are ignored. */
 export const MAX_ACCURACY_M = 30;
+
+/**
+ * A climb counts in the elevation gain once it reaches this height: smaller ups and downs are the noise of the
+ * barometer, which would otherwise add up over a long ride.
+ */
+export const MIN_CLIMB_M = 3;
 
 const EARTH_RADIUS_M = 6_371_000;
 
@@ -30,8 +36,35 @@ export function filterPoints(points) {
 }
 
 /**
+ * Positive elevation gain in metres (US15) of the points that have an altitude, or null if none has one.
+ * Each rise of at least [MIN_CLIMB_M] above the lowest altitude since the last counted climb is added.
+ * The GPS accuracy does not matter (the altitude comes from the barometer); only points later than the previous one
+ * count, as for the other stats.
+ */
+export function elevationGain(points) {
+  let gainM = null;
+  let reference = null;
+  let lastT = null;
+  for (const { t, alt } of points) {
+    if (typeof alt !== "number" || (lastT !== null && t <= lastT)) continue;
+    lastT = t;
+    if (reference === null) {
+      gainM = 0;
+      reference = alt;
+    } else if (alt - reference >= MIN_CLIMB_M) {
+      gainM += alt - reference;
+      reference = alt;
+    } else if (alt < reference) {
+      reference = alt;
+    }
+  }
+  return gainM;
+}
+
+/**
  * Computes the stats displayed on the tracking page.
- * Returns distance in metres, average speed in km/h (null when undefined) and first/last point times.
+ * Returns distance in metres, average speed in km/h (null when undefined), elevation gain in metres (null without
+ * altitudes) and first/last point times.
  */
 export function computeStats(points) {
   const kept = filterPoints(points);
@@ -46,6 +79,7 @@ export function computeStats(points) {
     points: kept,
     distanceM,
     avgSpeedKmh: hours > 0 ? distanceM / 1000 / hours : null,
+    elevationGainM: elevationGain(points),
     firstT: first ? first.t : null,
     lastT: last ? last.t : null,
   };

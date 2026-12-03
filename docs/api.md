@@ -2,7 +2,7 @@
 
 Contract between the Android app and the server. All timestamps are milliseconds since the Unix epoch (UTC).
 
-JSON attribute names that repeat for every item (points, packets) are kept as short as possible to save space: `t`, `lat`, `lon`, `acc`, `p`. Fields sent once (`startedAt`, `shareUrl`…) keep readable names. Code, SQL and URLs use full names (`TrackPointPacket`, `track_point_packet`, `/track-point-packets`).
+JSON attribute names that repeat for every item (points, packets) are kept as short as possible to save space: `t`, `lat`, `lon`, `acc`, `alt`, `p`. Fields sent once (`startedAt`, `shareUrl`…) keep readable names. Code, SQL and URLs use full names (`TrackPointPacket`, `track_point_packet`, `/track-point-packets`).
 
 ## Authentication
 
@@ -22,7 +22,7 @@ Public routes (`/s/…`, `/api/view/…`, `/app`) need no token: the ride id in 
 A GPS fix, as a JSON object:
 
 ```json
-{ "t": 1764264003000, "lat": 45.0001, "lon": 5.0002, "acc": 4.5 }
+{ "t": 1764264003000, "lat": 45.0001, "lon": 5.0002, "acc": 4.5, "alt": 212.4 }
 ```
 
 | Field | Type | Rule |
@@ -31,6 +31,7 @@ A GPS fix, as a JSON object:
 | `lat` | number | Latitude, -90 to 90 |
 | `lon` | number | Longitude, -180 to 180 |
 | `acc` | number, null or absent | Horizontal accuracy radius in metres, ≥ 0; null or absent if unknown |
+| `alt` | number, null or absent | Altitude in metres from the phone's barometer (US15); only its variations are meaningful. Absent if the phone has no barometer. The server stores it only when it is a number, and returns it only then |
 
 Unknown fields are ignored and not stored, so new optional fields can be added without breaking older servers.
 

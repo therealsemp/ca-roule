@@ -16,12 +16,16 @@ export interface Ride {
   endedAt: number | null;
 }
 
-/** A GPS fix. `acc` is the horizontal accuracy radius in metres, null when unknown. */
+/**
+ * A GPS fix. `acc` is the horizontal accuracy radius in metres, null when unknown. `alt` is the altitude in metres
+ * measured by the phone's barometer, absent when the phone has none (US15).
+ */
 export interface TrackPoint {
   t: number;
   lat: number;
   lon: number;
   acc: number | null;
+  alt?: number;
 }
 
 /** A group of points uploaded together, identified within its ride by the time of its first point. */
