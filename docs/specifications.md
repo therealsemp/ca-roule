@@ -80,8 +80,12 @@ decided.
 - Starting a ride takes as few taps as possible, with big targets: the cyclist may wear gloves. The contacts to
   notify by SMS at start (US20) are never preselected, except the one just added; the start button names who
   will be notified.
-- Each permission is asked when it is first needed, and the app still works without the optional ones: the
-  contacts permission only shows the photos of the contacts to notify (refused: their initial).
+- All the permissions are offered at once right after signing in, on "Préparer ton téléphone" (US24), each with
+  what it is for; nothing is blocking. While one is missing, a discreet line "Autorisations incomplètes" below the
+  start button (in the warning yellow, with the alert icon) opens that screen again, and starting a ride still asks for what it needs. The app still works
+  without the optional ones: the contacts permission only shows the photos of the contacts to notify (refused:
+  their initial). A permission Android no longer asks for (refused for good, or the SMS blocked as "restricted
+  settings") leads to the app's settings, with the steps for the SMS.
 - The SMS at start are sent by the phone, once the server has created the ride, with the text of the manual
   share. The ride screen shows the result once, in a temporary bubble that never covers the stop and share
   buttons; a failure (with the reason) stays longer and points to the manual share. No retry. The contacts

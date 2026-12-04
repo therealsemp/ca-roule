@@ -8,8 +8,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.caroule.CaRouleApp
 import app.caroule.account.model.SignInCheck
@@ -34,6 +36,14 @@ class MainActivity : ComponentActivity() {
                 // A newer version of the app (US19), looked for in the background, once per launch.
                 var updateChecked by rememberSaveable { mutableStateOf(false) }
                 var updateApkUrl by rememberSaveable { mutableStateOf<String?>(null) }
+                // "Préparer ton téléphone" (US24): right after signing in, then from the home screen while a
+                // permission is missing; read again each time the app comes back to the front.
+                var preparingPhone by rememberSaveable { mutableStateOf(false) }
+                var permissionsGranted by remember { mutableStateOf(PhonePermission.allGranted(this@MainActivity)) }
+                LifecycleResumeEffect(preparingPhone) {
+                    permissionsGranted = PhonePermission.allGranted(this@MainActivity)
+                    onPauseOrDispose {}
+                }
                 LaunchedEffect(Unit) {
                     if (updateChecked) return@LaunchedEffect
                     updateApkUrl = caRouleApp.checkForUpdateUseCase.check()?.apkUrl
@@ -59,8 +69,13 @@ class MainActivity : ComponentActivity() {
                         signIn = { googleIdToken ->
                             firstName = caRouleApp.signInWithGoogleUseCase.signIn(googleIdToken).user.firstName
                         },
-                        onSignedIn = { signedIn = true },
+                        onSignedIn = {
+                            signedIn = true
+                            preparingPhone = true
+                        },
                     )
+                } else if (preparingPhone) {
+                    PreparePhoneScreen(onContinue = { preparingPhone = false })
                 } else {
                     val contacts by caRouleApp.contactListFlow.collectAsStateWithLifecycle()
                     TrackingScreen(
@@ -80,6 +95,7 @@ class MainActivity : ComponentActivity() {
                             signInCheckCount++
                         },
                         updateApkUrl = updateApkUrl,
+                        onPreparePhone = if (permissionsGranted) null else ({ preparingPhone = true }),
                     )
                 }
             }

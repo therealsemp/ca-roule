@@ -17,6 +17,8 @@
 
     <!-- Discreet line below the start button when a newer version of the app is published (US19) -->
     <string name="tracking_update_available">Nouvelle version disponible · Mettre à jour</string>
+    <!-- Discreet line below the start button when a permission is missing; opens "Préparer ton téléphone" (US24) -->
+    <string name="tracking_permissions_incomplete">Autorisations incomplètes</string>
     <!-- Bottom of the home screen: %s is the installed version, its date and commit, e.g. "2026.12.03 (1b96611)" -->
     <string name="tracking_version">Version %s</string>
     <!-- Home: contacts to notify by SMS at start (US20) -->
@@ -121,4 +123,28 @@
 
     <!-- SMS sent to the chosen contacts at start (US20); %s is the tracking page URL -->
     <string name="sms_ride_started">Suis ma sortie à vélo en direct : %s</string>
+    <!-- "Préparer ton téléphone": the permissions, asked once after signing in (US24) -->
+    <string name="prepare_title">Préparer ton téléphone</string>
+    <string name="prepare_text">Ça roule a besoin de ces autorisations pour suivre tes sorties. Rien n\'est obligatoire maintenant : tu pourras y revenir.</string>
+    <string name="prepare_location">Localisation</string>
+    <string name="prepare_location_reason">Pour suivre ta sortie.</string>
+    <string name="prepare_notifications">Notifications</string>
+    <string name="prepare_notifications_reason">Pour voir que le suivi est en cours.</string>
+    <string name="prepare_sms">SMS</string>
+    <string name="prepare_sms_reason">Pour prévenir tes contacts au départ.</string>
+    <string name="prepare_contacts">Contacts</string>
+    <string name="prepare_contacts_reason">Pour choisir qui prévenir et afficher leur photo (facultatif).</string>
+    <string name="prepare_allow">Autoriser</string>
+    <!-- Spoken by the check mark of a permission granted -->
+    <string name="prepare_granted">Autorisée</string>
+    <!-- A permission Android no longer asks for, after two refusals -->
+    <string name="prepare_refused">Refusée. Tu peux l\'autoriser dans les réglages du téléphone.</string>
+    <!-- The SMS refused without any dialog: "restricted settings" of an app installed outside the store (as on /app) -->
+    <string name="prepare_sms_blocked">Bloqué par Android</string>
+    <string name="prepare_sms_blocked_text">Android bloque les SMS d\'une application installée hors du Play Store. À débloquer une seule fois :</string>
+    <string name="prepare_sms_blocked_step_1">1. Touche « Ouvrir les réglages », puis le menu ⋮ en haut à droite, et « Autoriser les paramètres restreints » ; confirme avec ton code.</string>
+    <string name="prepare_sms_blocked_step_2">2. Ouvre Autorisations → SMS, et choisis « Autoriser ».</string>
+    <string name="prepare_sms_blocked_note">Les intitulés peuvent varier un peu selon la marque du téléphone.</string>
+    <string name="prepare_open_settings">Ouvrir les réglages</string>
+    <string name="prepare_continue">Continuer</string>
 </resources>

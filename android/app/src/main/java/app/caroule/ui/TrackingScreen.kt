@@ -137,6 +137,8 @@ fun TrackingScreen(
     onRetry: () -> Unit = {},
     /** The APK of a newer version of the app (US19), offered on the home screen; null if none. */
     updateApkUrl: String? = null,
+    /** Opens "Préparer ton téléphone" (US24); null when every permission is granted. */
+    onPreparePhone: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val status by status.collectAsStateWithLifecycle()
@@ -192,6 +194,7 @@ fun TrackingScreen(
             onSignInAgain = onSignInAgain,
             // The browser downloads the APK; the cyclist opens it to install, as the first time (US18).
             onUpdate = updateApkUrl?.let { url -> { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) } },
+            onPreparePhone = onPreparePhone,
             modifier = modifier,
         )
         Phase.TRACKING, Phase.STOPPING -> RideContent(
@@ -222,6 +225,8 @@ private fun HomeContent(
     onSignInAgain: () -> Unit,
     /** Installs the newer version of the app; null if there is none. */
     onUpdate: (() -> Unit)?,
+    /** Opens "Préparer ton téléphone"; null when every permission is granted. */
+    onPreparePhone: (() -> Unit)?,
     modifier: Modifier,
 ) {
     HomeBackground(modifier) {
@@ -256,20 +261,30 @@ private fun HomeContent(
             } else {
                 HomeActions(status, serverUnreachable, contacts, notified, onStart, onSignInAgain, onRetry)
                 // Discreet, below the start button: an update never stands in the way of a ride (US19).
-                onUpdate?.let {
-                    TextButton(onClick = it, modifier = Modifier.padding(top = 8.dp)) {
-                        Text(
-                            stringResource(R.string.tracking_update_available),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = brand.violetText,
-                        )
-                    }
-                }
+                onUpdate?.let { DiscreetLine(stringResource(R.string.tracking_update_available), it) }
+                // Discreet too (a missing permission is asked again at start anyway, US24), but a warning.
+                onPreparePhone?.let { DiscreetLine(stringResource(R.string.tracking_permissions_incomplete), it, warning = true) }
             }
             // The free space goes below the button, then the hills keep their own room.
             Spacer(Modifier.weight(0.3f))
             VersionBehindCyclist()
         }
+    }
+}
+
+/**
+ * A line below the start button, discreet: it never stands in the way of a ride. A [warning] (something is
+ * missing) is in the warning colour, with the alert icon; otherwise in violet, like a link.
+ */
+@Composable
+private fun DiscreetLine(text: String, onClick: () -> Unit, warning: Boolean = false) {
+    val color = if (warning) brand.yellow else brand.violetText
+    TextButton(onClick = onClick, modifier = Modifier.padding(top = 8.dp)) {
+        if (warning) {
+            Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = color)
     }
 }
 

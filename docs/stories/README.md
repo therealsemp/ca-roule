@@ -16,7 +16,7 @@ Everything that touches the infrastructure is tested before the first deployment
 7. Technical work: [GPS out of the tracking service](#gps-out-of-the-tracking-service) (done), then
    [one package per domain](#one-package-per-domain) (done)
 8. [US2 — Be tracked continuously](02-be-tracked-continuously.md): check on a real 5-hour ride
-9. [US24 — Prepare the phone](24-prepare-the-phone.md)
+9. [US24 — Prepare the phone](24-prepare-the-phone.md) — done
 10. [US22 — Resume after a crash](22-resume-after-a-crash.md) (place to confirm)
 11. [US19 — Update the app](19-update-the-app.md) — done
 12. [US21 — SMS at the end of the ride](21-sms-at-the-end-of-the-ride.md)
@@ -76,7 +76,7 @@ token cleared on signing in again); the other domains depend on `shared/` only. 
 - [US18 — Install the app from the website](18-install-the-app-from-the-website.md) — done
 - [US19 — Update the app](19-update-the-app.md) — done
 - [US23 — Server unreachable at launch](23-server-unreachable-at-launch.md) — done
-- [US24 — Prepare the phone](24-prepare-the-phone.md) — not started
+- [US24 — Prepare the phone](24-prepare-the-phone.md) — done
 
 ## Follower
 

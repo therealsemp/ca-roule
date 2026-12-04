@@ -60,6 +60,8 @@ class TrackingScreenTest {
     private var checkingSignIn by mutableStateOf(false)
     private var serverUnreachable by mutableStateOf(false)
     private var retryAsked = false
+    private var permissionsGranted by mutableStateOf(true)
+    private var preparePhoneAsked = false
 
     private fun text(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
     private fun plural(id: Int, n: Int) = compose.activity.resources.getQuantityString(id, n, n)
@@ -81,6 +83,7 @@ class TrackingScreenTest {
                     checkingSignIn = checkingSignIn,
                     serverUnreachable = serverUnreachable,
                     onRetry = { retryAsked = true },
+                    onPreparePhone = if (permissionsGranted) null else ({ preparePhoneAsked = true }),
                 )
             }
         }
@@ -91,6 +94,16 @@ class TrackingScreenTest {
         compose.onNodeWithText(text(R.string.tracking_home_greeting)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.tracking_home_name, "Julien")).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.tracking_start)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a missing permission shows a discreet line on the home screen, that opens the phone preparation`() {
+        compose.onNodeWithText(text(R.string.tracking_permissions_incomplete)).assertDoesNotExist()
+
+        permissionsGranted = false
+        compose.onNodeWithText(text(R.string.tracking_permissions_incomplete)).performClick()
+        assertTrue(preparePhoneAsked)
+        compose.onNodeWithText(text(R.string.tracking_start)).assertIsEnabled()
     }
 
     @Test
