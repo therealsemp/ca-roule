@@ -427,17 +427,38 @@ private fun Hills(modifier: Modifier) {
         val control = Offset(w * 0.55f, h * 0.6f)
         val end = Offset(w, h * 0.64f)
         drawPath(Path().apply { moveTo(start.x, start.y); quadraticTo(control.x, control.y, end.x, end.y) }.closedAtBottom(), slope)
-        val t = 0.48f
-        val contact = start * ((1 - t) * (1 - t)) + control * (2 * (1 - t) * t) + end * (t * t)
-        val tangent = (control - start) * (1 - t) + (end - control) * t
-        val angle = Math.toDegrees(kotlin.math.atan2(tangent.y, tangent.x).toDouble()).toFloat()
-        val bike = Size(104.dp.toPx(), 89.dp.toPx())
-        rotateDrawing(angle, pivot = contact) {
-            translate(contact.x - bike.width / 2, contact.y - bike.height + 0.5.dp.toPx()) {
+        fun road(t: Float) = start * ((1 - t) * (1 - t)) + control * (2 * (1 - t) * t) + end * (t * t)
+
+        // Both wheels on the road, which bends: the front wheel a wheelbase away from the rear one along the road,
+        // the bike centred on the middle of the screen.
+        val bike = cyclist.intrinsicSize
+        val wheelbase = bike.width * (FRONT_WHEEL - REAR_WHEEL)
+        fun frontWheelOn(rear: Float) = bisect(rear, 1f) { t -> (road(t) - road(rear)).getDistance() < wheelbase }
+        val rearT = bisect(0f, 1f) { t -> (road(t).x + road(frontWheelOn(t)).x) / 2 < w * 0.5f }
+        val rear = road(rearT)
+        val front = road(frontWheelOn(rearT))
+        val angle = Math.toDegrees(kotlin.math.atan2(front.y - rear.y, front.x - rear.x).toDouble()).toFloat()
+        rotateDrawing(angle, pivot = rear) {
+            translate(rear.x - bike.width * REAR_WHEEL, rear.y - bike.height + 0.5.dp.toPx()) {
                 with(cyclist) { draw(bike, colorFilter = ColorFilter.tint(rider)) }
             }
         }
     }
+}
+
+/** Where the wheels of R.drawable.home_cyclist touch the ground, as fractions of its width. */
+private const val REAR_WHEEL = 0.204f
+private const val FRONT_WHEEL = 0.798f
+
+/** The last value between [low] and [high] for which [isBefore] holds, assuming it holds up to some point only. */
+private fun bisect(low: Float, high: Float, isBefore: (Float) -> Boolean): Float {
+    var before = low
+    var after = high
+    repeat(30) {
+        val middle = (before + after) / 2
+        if (isBefore(middle)) before = middle else after = middle
+    }
+    return before
 }
 
 // --- Ride in progress ------------------------------------------------------------------------
