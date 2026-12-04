@@ -13,12 +13,44 @@ Everything that touches the infrastructure is tested before the first deployment
 4. [US14 — Sign in with Google](14-sign-in-with-google.md) — done
 5. First deployment to Cloudflare — done; [US18 — Install the app from the website](18-install-the-app-from-the-website.md) — done
 6. [US15 — Elevation gain](15-elevation-gain.md) — done
-7. [US2 — Be tracked continuously](02-be-tracked-continuously.md): check on a real 5-hour ride
-8. [US22 — Resume after a crash](22-resume-after-a-crash.md) (place to confirm)
-9. [US19 — Update the app](19-update-the-app.md) — done
-10. [US21 — SMS at the end of the ride](21-sms-at-the-end-of-the-ride.md)
-11. [US23 — Server unreachable at launch](23-server-unreachable-at-launch.md) — done
-12. [US16 — Ride type](16-ride-type.md)
+7. Technical work: [GPS out of the tracking service](#gps-out-of-the-tracking-service), then
+   [one package per domain](#one-package-per-domain) (on its own branch)
+8. [US2 — Be tracked continuously](02-be-tracked-continuously.md): check on a real 5-hour ride
+9. [US24 — Prepare the phone](24-prepare-the-phone.md)
+10. [US22 — Resume after a crash](22-resume-after-a-crash.md) (place to confirm)
+11. [US19 — Update the app](19-update-the-app.md) — done
+12. [US21 — SMS at the end of the ride](21-sms-at-the-end-of-the-ride.md)
+13. [US23 — Server unreachable at launch](23-server-unreachable-at-launch.md) — done
+14. [US16 — Ride type](16-ride-type.md)
+
+## Technical work
+
+Changes to the code that are not user stories: nothing changes for the user, all tests still pass.
+
+### GPS out of the tracking service
+
+`TrackingService` (an inbound adapter) holds the GPS code next to the Android service, the notification and the
+timers. Move the GPS to its own inbound adapter (e.g. `FusedLocationTrackPointSource`) which, like
+`BarometerAltitudeProvider`, listens to `RideStarted`/`RideEnded` to subscribe to and unsubscribe from the
+positions, and calls `RecordTrackPointUseCase` for each one. The GPS stays an inbound adapter that pushes the
+points: it gives the ride its rhythm, so no provider polled by the domain. The service keeps the Android service,
+the notification and the timers.
+
+### One package per domain
+
+`domain/` mixes several subjects. Split the app into one package per domain, each with its own `model`, `port`,
+`usecase` and `adapter`, the UI calling what it needs:
+
+- `ride/`: the ride (track points, packets, status, events, stats; start, resume, record, send, stop);
+- `account/`: Google sign-in, the account and its token;
+- `contact/`: the contacts and the SMS at start;
+- `update/`: the published version of the app.
+
+`CaRouleApi` is split into one port per domain (`RideApi`, `AccountApi`, `AppVersionApi`). The token stays in
+`account/`: one OkHttp client, created in `CaRouleApp`, adds it to each request through an interceptor reading the
+`AccountStore`, and is shared by the HTTP adapters; none of them knows where the token comes from. A small shared
+part keeps what every domain needs: the refused token error (`TokenRejectedException`) and the common HTTP code
+(URL, 401, JSON errors). `.claude/rules/android-structure.md` is updated with the new layout.
 
 ## Cyclist
 
@@ -35,6 +67,7 @@ Everything that touches the infrastructure is tested before the first deployment
 - [US18 — Install the app from the website](18-install-the-app-from-the-website.md) — done
 - [US19 — Update the app](19-update-the-app.md) — done
 - [US23 — Server unreachable at launch](23-server-unreachable-at-launch.md) — done
+- [US24 — Prepare the phone](24-prepare-the-phone.md) — not started
 
 ## Follower
 
