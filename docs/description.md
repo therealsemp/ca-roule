@@ -8,7 +8,8 @@ Guiding principle: simple tracking to reassure loved ones, not a sports platform
 
 - Start and stop ride tracking from the phone.
 - Show the track, current position, start time, distance covered and average speed live.
-- Automatically notify contacts by e-mail at start, with the tracking link.
+- Notify chosen contacts by SMS at start, with the tracking link, sent by the phone; the link can also be shared
+  by hand.
 - Automatically delete a ride's data a few days after it ends.
 
 ## Out of scope

@@ -4,24 +4,24 @@ Guiding principle: the app sends packets of points, the Worker stores them in D1
 
 ```mermaid
 flowchart LR
-    App["Android app<br/>Kotlin, GPS service<br/>points every 2 to 5 s"]
+    App["Android app<br/>Kotlin, GPS service<br/>a point every 2 s"]
     Admin["Administrator<br/>profiles and tokens<br/>migrations, secrets"]
     subgraph CF["Cloudflare (free tier)"]
         Worker["Worker (Hono, TS)<br/>API and tracking page<br/>packet storage"]
         D1[("D1 (SQLite)<br/>user, token, ride, track_point_packet<br/>private binding env.DB")]
     end
-    Mail["Resend or Brevo<br/>e-mail at start"]
+    Contacts["Contacts' phones<br/>SMS with the link"]
     Viewer["Follower's browser<br/>Leaflet + stats computation<br/>refreshes every 30 s"]
 
     App -- HTTPS --> Worker
     Worker -- binding --> D1
     Admin -- wrangler --> D1
-    Worker --> Mail
-    Mail -- e-mail with link --> Viewer
+    App -- SMS at start --> Contacts
+    Contacts -- tracking link --> Viewer
     Viewer -- polling --> Worker
 ```
 
-The app pushes its packets to the Worker; every 30 s the follower's browser fetches the packets it does not have yet, then computes the stats; the administrator acts on D1 through the Wrangler CLI.
+The app pushes its packets to the Worker and texts the tracking link to the chosen contacts (or the cyclist shares it by hand); every 30 s the follower's browser fetches the packets it does not have yet, then computes the stats; the administrator acts on D1 through the Wrangler CLI.
 
 ## Design rules
 
@@ -30,7 +30,8 @@ The app pushes its packets to the Worker; every 30 s the follower's browser fetc
 - **Incremental reads.** The page loads existing packets once, then only those more recent than the last one received.
 - **Idempotent uploads.** A packet is identified by the time of its first point; unique key (ride, time) and `INSERT OR IGNORE`: a packet resent after a network drop does not create a duplicate.
 - **Offline-first on the app side.** Each packet is written locally, then deleted once acknowledged by the server.
-- **Secrets out of the code.** Tokens hashed in the database, e-mail API key as a Wrangler secret.
+- **Secrets out of the code.** Tokens hashed in the database; instance-specific values (Google client ID, server
+  address, signing key) in `caroule.properties`, never committed.
 
 ## Data model
 
@@ -65,7 +66,7 @@ Reference: [api.md](api.md).
 - **Where**: in JavaScript on the tracking page, from the raw points received. The server computes nothing.
 - **Start**: timestamp of the first point.
 - **Distance**: sum of haversine distances between consecutive points, ignoring points with accuracy worse than 30 m; no speed filter.
-- **Average speed**: distance divided by elapsed time; optionally, over moving time only (above 3 km/h).
+- **Average speed**: distance divided by elapsed time (stops included).
 - **Elevation gain** (US15): from the barometric altitudes of all the points, whatever their GPS accuracy, a
   climb counting once it reaches 3 m; a dash when the ride has no altitude.
 - **Latest news**: time of the last point, with a visible alert after 5 min without a new packet.
@@ -76,5 +77,4 @@ Reference: [api.md](api.md).
 - User token of 32 random bytes, sent as `Authorization: Bearer`, stored as SHA-256.
 - Ride ids of 128 random bits, used as share links; no sequential id is exposed publicly.
 - HTTPS enforced by Cloudflare; no CORS, unnecessary for a native app.
-- Optional: Cloudflare Access in front of /s/ for e-mail login.
-- Privacy: hide the first and last 300 m of each ride on the public page, so as not to reveal home location.
+- Only the e-mail addresses declared by the administrator can sign in (Google sign-in, US14).

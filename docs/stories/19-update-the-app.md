@@ -31,6 +31,6 @@ since it does not come from the Play Store.
   install. Downloading and installing from the app would need an extra permission (`REQUEST_INSTALL_PACKAGES`).
 - No hash needed to check the download: HTTPS protects it and Android checks the update is signed with the same
   key.
-- Set aside (`docs/open-questions.md`): a minimum version required by the server, a changelog shown in the app,
+- Not done, until use shows a need: a minimum version required by the server, a changelog shown in the app,
   showing the update more visibly after a ride. No git tags or GitHub releases: the repository is shared by
   instances that each deploy when they want, and the app is distributed from `/app`.
