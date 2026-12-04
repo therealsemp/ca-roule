@@ -1,37 +1,43 @@
 package app.caroule
 
 import android.app.Application
-import app.caroule.adapter.inbound.GpsListener
-import app.caroule.adapter.outbound.AndroidSmsSender
-import app.caroule.adapter.outbound.BarometerAltitudeProvider
-import app.caroule.adapter.outbound.SharedPreferencesAccountStore
-import app.caroule.adapter.outbound.FileTrackPointPacketQueue
-import app.caroule.adapter.outbound.HttpCaRouleApi
-import app.caroule.adapter.outbound.SharedPreferencesRideInProgressStore
-import app.caroule.adapter.outbound.SharedPreferencesContactStore
-import app.caroule.domain.model.Contact
-import app.caroule.domain.model.RideEvent
-import app.caroule.domain.model.RideStatus
-import app.caroule.domain.port.AccountStore
-import app.caroule.domain.port.AltitudeProvider
-import app.caroule.domain.port.RideInProgressStore
-import app.caroule.domain.port.CaRouleApi
-import app.caroule.domain.port.ContactStore
-import app.caroule.domain.port.TrackPointPacketQueue
-import app.caroule.domain.service.TrackPointPacketSender
-import app.caroule.domain.service.TrackPointSendSchedule
-import app.caroule.domain.usecase.AddContactUseCase
-import app.caroule.domain.usecase.CheckForUpdateUseCase
-import app.caroule.domain.usecase.CheckSignInUseCase
-import app.caroule.domain.usecase.NotifyContactsAtStartUseCase
-import app.caroule.domain.usecase.RecordTrackPointUseCase
-import app.caroule.domain.usecase.RemoveContactUseCase
-import app.caroule.domain.usecase.ReportRideProblemUseCase
-import app.caroule.domain.usecase.ResumeRideUseCase
-import app.caroule.domain.usecase.SendTrackPointsUseCase
-import app.caroule.domain.usecase.SignInWithGoogleUseCase
-import app.caroule.domain.usecase.StartRideUseCase
-import app.caroule.domain.usecase.StopRideUseCase
+import app.caroule.account.adapter.outbound.AccountTokenInterceptor
+import app.caroule.account.adapter.outbound.HttpAccountApi
+import app.caroule.account.adapter.outbound.SharedPreferencesAccountStore
+import app.caroule.account.port.AccountApi
+import app.caroule.account.port.AccountStore
+import app.caroule.account.usecase.CheckSignInUseCase
+import app.caroule.account.usecase.SignInWithGoogleUseCase
+import app.caroule.contact.adapter.outbound.AndroidSmsSender
+import app.caroule.contact.adapter.outbound.SharedPreferencesContactStore
+import app.caroule.contact.model.Contact
+import app.caroule.contact.port.ContactStore
+import app.caroule.contact.usecase.AddContactUseCase
+import app.caroule.contact.usecase.NotifyContactsAtStartUseCase
+import app.caroule.contact.usecase.RemoveContactUseCase
+import app.caroule.ride.adapter.inbound.GpsListener
+import app.caroule.ride.adapter.outbound.BarometerAltitudeProvider
+import app.caroule.ride.adapter.outbound.FileTrackPointPacketQueue
+import app.caroule.ride.adapter.outbound.HttpRideApi
+import app.caroule.ride.adapter.outbound.SharedPreferencesRideInProgressStore
+import app.caroule.ride.model.RideEvent
+import app.caroule.ride.model.RideStatus
+import app.caroule.ride.port.AltitudeProvider
+import app.caroule.ride.port.RideApi
+import app.caroule.ride.port.RideInProgressStore
+import app.caroule.ride.port.TrackPointPacketQueue
+import app.caroule.ride.service.TrackPointPacketSender
+import app.caroule.ride.service.TrackPointSendSchedule
+import app.caroule.ride.usecase.RecordTrackPointUseCase
+import app.caroule.ride.usecase.ReportRideProblemUseCase
+import app.caroule.ride.usecase.ResumeRideUseCase
+import app.caroule.ride.usecase.SendTrackPointsUseCase
+import app.caroule.ride.usecase.StartRideUseCase
+import app.caroule.ride.usecase.StopRideUseCase
+import app.caroule.shared.adapter.outbound.CaRouleHttpClient
+import app.caroule.update.adapter.outbound.HttpAppVersionApi
+import app.caroule.update.port.AppVersionApi
+import app.caroule.update.usecase.CheckForUpdateUseCase
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -54,13 +60,18 @@ class CaRouleApp : Application() {
     /** The contacts that may be notified at start (US20). */
     private val contactStore: ContactStore by lazy { SharedPreferencesContactStore(this) }
 
-    private val okHttpClient by lazy {
-        OkHttpClient.Builder()
+    /** One client for the whole server, shared by the HTTP adapters; it adds the account's token where needed. */
+    private val caRouleHttpClient by lazy {
+        val okHttpClient = OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .callTimeout(20, TimeUnit.SECONDS)
+            .addInterceptor(AccountTokenInterceptor(accountStore))
             .build()
+        CaRouleHttpClient(BuildConfig.SERVER_URL, okHttpClient)
     }
-    private val caRouleApi: CaRouleApi by lazy { HttpCaRouleApi(BuildConfig.SERVER_URL, { accountStore.load()?.token }, okHttpClient) }
+    private val rideApi: RideApi by lazy { HttpRideApi(caRouleHttpClient) }
+    private val accountApi: AccountApi by lazy { HttpAccountApi(caRouleHttpClient) }
+    private val appVersionApi: AppVersionApi by lazy { HttpAppVersionApi(caRouleHttpClient) }
     private val trackPointPacketQueue: TrackPointPacketQueue by lazy { FileTrackPointPacketQueue(File(filesDir, "packets")) }
     private val rideInProgressStore: RideInProgressStore by lazy { SharedPreferencesRideInProgressStore(this) }
 
@@ -96,21 +107,21 @@ class CaRouleApp : Application() {
     /** Held by the use cases that call the server about the ride, so that starting, sending and stopping never overlap. */
     private val rideMutex = Mutex()
 
-    private val trackPointPacketSender by lazy { TrackPointPacketSender(caRouleApi, trackPointPacketQueue, rideInProgressStore) }
+    private val trackPointPacketSender by lazy { TrackPointPacketSender(rideApi, trackPointPacketQueue, rideInProgressStore) }
 
     val startRideUseCase by lazy {
-        StartRideUseCase(caRouleApi, trackPointPacketQueue, rideInProgressStore, mutableRideStatusFlow, rideEventFlow, rideMutex)
+        StartRideUseCase(rideApi, trackPointPacketQueue, rideInProgressStore, mutableRideStatusFlow, rideEventFlow, rideMutex)
     }
     val resumeRideUseCase by lazy { ResumeRideUseCase(trackPointPacketQueue, rideInProgressStore, mutableRideStatusFlow, rideEventFlow) }
     val recordTrackPointUseCase by lazy { RecordTrackPointUseCase(rideInProgressStore, altitudeProvider, mutableRideStatusFlow) }
     val sendTrackPointsUseCase by lazy {
         SendTrackPointsUseCase(trackPointPacketSender, trackPointPacketQueue, mutableRideStatusFlow, rideEventFlow, rideMutex)
     }
-    val stopRideUseCase by lazy { StopRideUseCase(caRouleApi, rideInProgressStore, trackPointPacketSender, mutableRideStatusFlow, rideEventFlow, rideMutex) }
+    val stopRideUseCase by lazy { StopRideUseCase(rideApi, rideInProgressStore, trackPointPacketSender, mutableRideStatusFlow, rideEventFlow, rideMutex) }
     val reportRideProblemUseCase by lazy { ReportRideProblemUseCase(mutableRideStatusFlow) }
-    val checkSignInUseCase by lazy { CheckSignInUseCase(caRouleApi, accountStore, rideStatusFlow) }
-    val checkForUpdateUseCase by lazy { CheckForUpdateUseCase(caRouleApi, BuildConfig.VERSION_CODE) }
-    val signInWithGoogleUseCase by lazy { SignInWithGoogleUseCase(caRouleApi, accountStore, mutableRideStatusFlow) }
+    val checkSignInUseCase by lazy { CheckSignInUseCase(accountApi, accountStore, rideStatusFlow) }
+    val checkForUpdateUseCase by lazy { CheckForUpdateUseCase(appVersionApi, BuildConfig.VERSION_CODE) }
+    val signInWithGoogleUseCase by lazy { SignInWithGoogleUseCase(accountApi, accountStore, mutableRideStatusFlow) }
 
     /** The contacts that may be notified at start, published by the use cases that change them. */
     private val mutableContactListFlow by lazy { MutableStateFlow(contactStore.list()) }

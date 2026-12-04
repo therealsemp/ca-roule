@@ -6,7 +6,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.caroule.R
-import app.caroule.domain.port.UnknownEmailException
+import app.caroule.account.port.UnknownEmailException
 import app.caroule.ui.theme.CaRouleTheme
 import java.io.IOException
 import org.junit.Assert.assertEquals

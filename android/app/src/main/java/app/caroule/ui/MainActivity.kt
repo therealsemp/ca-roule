@@ -12,8 +12,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.caroule.CaRouleApp
-import app.caroule.domain.model.RideProblem
-import app.caroule.domain.model.SignInCheck
+import app.caroule.account.model.SignInCheck
+import app.caroule.ride.model.RideProblem
 import app.caroule.ui.theme.CaRouleTheme
 
 class MainActivity : ComponentActivity() {

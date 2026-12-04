@@ -14,7 +14,7 @@ Everything that touches the infrastructure is tested before the first deployment
 5. First deployment to Cloudflare — done; [US18 — Install the app from the website](18-install-the-app-from-the-website.md) — done
 6. [US15 — Elevation gain](15-elevation-gain.md) — done
 7. Technical work: [GPS out of the tracking service](#gps-out-of-the-tracking-service) (done), then
-   [one package per domain](#one-package-per-domain) (on its own branch)
+   [one package per domain](#one-package-per-domain) (done)
 8. [US2 — Be tracked continuously](02-be-tracked-continuously.md): check on a real 5-hour ride
 9. [US24 — Prepare the phone](24-prepare-the-phone.md)
 10. [US22 — Resume after a crash](22-resume-after-a-crash.md) (place to confirm)
@@ -43,7 +43,9 @@ accurate point at once, next to the Android service and the notification. Now:
 
 ### One package per domain
 
-`domain/` mixes several subjects. Split the app into one package per domain, each with its own `model`, `port`,
+**Status:** done.
+
+`domain/` mixed several subjects. Split the app into one package per domain, each with its own `model`, `port`,
 `usecase` and `adapter`, the UI calling what it needs:
 
 - `ride/`: the ride (track points, packets, status, events, stats; start, resume, record, send, stop);
@@ -51,11 +53,13 @@ accurate point at once, next to the Android service and the notification. Now:
 - `contact/`: the contacts and the SMS at start;
 - `update/`: the published version of the app.
 
-`CaRouleApi` is split into one port per domain (`RideApi`, `AccountApi`, `AppVersionApi`). The token stays in
+`CaRouleApi` was split into one port per domain (`RideApi`, `AccountApi`, `AppVersionApi`). The token stays in
 `account/`: one OkHttp client, created in `CaRouleApp`, adds it to each request through an interceptor reading the
 `AccountStore`, and is shared by the HTTP adapters; none of them knows where the token comes from. A small shared
 part keeps what every domain needs: the refused token error (`TokenRejectedException`) and the common HTTP code
-(URL, 401, JSON errors). `.claude/rules/android-structure.md` is updated with the new layout.
+(URL, 401, JSON errors), in `shared/`. `account/` reads the ride status (no server call during a ride, a refused
+token cleared on signing in again); the other domains depend on `shared/` only. The layout is described in
+`.claude/rules/android-structure.md`.
 
 ## Cyclist
 

@@ -39,7 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.caroule.R
-import app.caroule.domain.port.UnknownEmailException
+import app.caroule.account.port.UnknownEmailException
 import app.caroule.ui.theme.brand
 import java.io.IOException
 import kotlinx.coroutines.launch

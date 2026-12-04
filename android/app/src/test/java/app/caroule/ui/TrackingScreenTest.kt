@@ -9,28 +9,28 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotDisplayed
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import app.caroule.R
-import app.caroule.domain.model.Contact
-import app.caroule.domain.model.SmsDelivery
-import app.caroule.domain.model.SmsFailure
-import app.caroule.domain.model.RideInProgress
-import app.caroule.domain.model.RideStats
-import app.caroule.domain.model.TrackPoint
-import app.caroule.domain.model.RideProblem
-import app.caroule.domain.model.RideStatus
-import app.caroule.domain.model.RideStatus.Phase
+import app.caroule.contact.model.Contact
+import app.caroule.contact.model.SmsDelivery
+import app.caroule.contact.model.SmsFailure
+import app.caroule.ride.model.RideInProgress
+import app.caroule.ride.model.RideProblem
+import app.caroule.ride.model.RideStats
+import app.caroule.ride.model.RideStatus
+import app.caroule.ride.model.RideStatus.Phase
+import app.caroule.ride.model.TrackPoint
 import app.caroule.ui.theme.CaRouleTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -40,8 +40,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 // A phone-sized screen (Robolectric's default is tiny and would push the buttons off screen).
 @Config(qualifiers = "w411dp-h891dp")

@@ -20,8 +20,8 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
   against it, and add to it any rule the user states.
 - API contract between server and app: no shared schema or generated code. Any change to a route or a JSON format
   updates, in the same commit, `docs/api.md`, the server API tests (`server/test/api.test.ts`), the private DTOs of
-  the app's `HttpCaRouleApi` (never a domain model serialized as is) and its `HttpCaRouleApiTest`, both tests
-  asserting the exact JSON.
+  app's HTTP adapter of that domain (`HttpRideApi`, `HttpAccountApi`, `HttpAppVersionApi`; never a domain model
+  serialized as is) and its test, both tests asserting the exact JSON.
 
 ## Server (`server/`)
 
@@ -58,8 +58,9 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
 
 - Kotlin, Jetpack Compose, single activity; no DI framework (`CaRouleApp` wires the adapters into the ports).
 - Run from `android/`: `./gradlew assembleDebug testDebugUnitTest lintDebug`. No emulator available in this environment (no KVM): test on a real phone.
-- Hexagonal layout (`domain/`, `adapter/`, `ui/`, see `.claude/rules/android-structure.md`). Tracking logic lives in
-  the domain (plain Kotlin, unit-tested with fake ports), including when the points are sent
+- Hexagonal, one package per domain (`ride/`, `account/`, `contact/`, `update/`, each with its `model`, `port`,
+  `usecase` and `adapter`), plus `shared/` and `ui/`: see `.claude/rules/android-structure.md`. Tracking logic lives
+  in the domain (plain Kotlin, unit-tested with fake ports), including when the points are sent
   (`TrackPointSendSchedule`); the inbound adapters only wire Android to it: `RideForegroundService` keeps the app
   alive during a ride and shows its notification, `GpsListener` records the positions.
 - Versions in `gradle/libs.versions.toml`.
