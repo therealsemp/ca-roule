@@ -88,8 +88,9 @@ decided.
   stay on the phone: the server knows nothing of them.
 - The app is installed from the website's download page (`/app`), built by each deployment for its server; it
   is always signed with the same key, so that a new version installs over the old one.
-- Each deployment gives the app a higher version number and is made from committed code only (the version names
-  the commit). Once per launch, in the background, the app checks the published version; a newer one
+- Each deployment is made from committed code only. The app's version is that of the last commit that changed
+  `android/` (its date gives the number, its hash the name): a deployment without any change to the app publishes
+  no new version. Once per launch, in the background, the app checks the published version; a newer one
   is offered by a discreet line below the start button, never a dialog, never in the way of a ride. Updating opens
   the APK in the browser.
 - The token is stored encrypted on the phone.

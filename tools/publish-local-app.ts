@@ -1,6 +1,6 @@
 // Publishes a debug build of the app on the local server (`npm run dev`), as a deployment does on the real one
-// (US19): builds it with a version number that always increases (tools/app-version.ts), then puts it in
-// server/public/app/ (not committed) with its version.json. The app installed on the emulator then offers this
+// (US19): builds it with a version number dated now, newer at each publication (tools/app-version.ts), then puts
+// it in server/public/app/ (not committed) with its version.json. The app installed on the emulator then offers this
 // update at its next launch, if it is older.
 //
 //   node tools/publish-local-app.ts             publish: the installed app offers the update
@@ -13,12 +13,12 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { adb, adbPath } from "./adb.ts";
-import { appVersion, versionJson } from "./app-version.ts";
+import { localAppVersion, versionJson } from "./app-version.ts";
 import { ROOT } from "./caroule-properties.ts";
 
 const { values } = parseArgs({ options: { install: { type: "boolean", default: false } } });
 
-const version = appVersion();
+const version = localAppVersion();
 console.log(`Building the app ${version.versionName} (version ${version.versionCode})…`);
 execFileSync(
   "./gradlew",

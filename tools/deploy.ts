@@ -8,7 +8,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { appVersion, versionJson } from "./app-version.ts";
+import { deployedAppVersion, versionJson } from "./app-version.ts";
 import { ROOT, readProperties, updateProperties } from "./caroule-properties.ts";
 
 const SERVER = join(ROOT, "server");
@@ -63,7 +63,7 @@ async function workerUrl(): Promise<string | null> {
 
 /** Builds the signed release app for [serverUrl] and puts it in the website's files, with its version. */
 function buildApp(serverUrl: string): void {
-  const version = appVersion();
+  const version = deployedAppVersion();
   const { versionCode, versionName } = version;
   console.log(`Building the app ${versionName} for ${serverUrl}…`);
   execFileSync(

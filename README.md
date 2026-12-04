@@ -45,8 +45,9 @@ node tools/deploy.ts
 
 It builds the app, creates the database the first time, applies its migrations, deploys the server, and tells you
 which domain to authorise at Stadia Maps. Run it again to deploy new code: commit first, it refuses to run with
-uncommitted changes (the app's version names the commit). The installed apps then offer the new version. Then declare who may sign in (their
-Google address, also a test user of the Google project), from `server/`:
+uncommitted changes (the app's version names the commit). If a commit changed `android/` since the last
+deployment, the installed apps then offer the new version; otherwise the app keeps its version. Then declare who
+may sign in (their Google address, also a test user of the Google project), from `server/`:
 `npm run admin -- create-user camille@example.com Camille --remote`.
 
 The setup writes this instance's values to `caroule.properties` at the root, the app's signing key included (not

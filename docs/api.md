@@ -128,7 +128,7 @@ at launch to offer the update. No token. 404 when no app was deployed (local ser
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `versionCode` | integer | Android version code of the APK: minutes since 2020-01-01 at build time, so it always increases |
+| `versionCode` | integer | Android version code of the APK: minutes since 2020-01-01 at the last commit that changed the app, so it increases with each new version |
 | `versionName` | string | Shown to people: build date and commit |
 | `apkUrl` | string | Address of the APK, from the server's root |
 

@@ -9,9 +9,11 @@ since it does not come from the Play Store.
 
 ## Acceptance criteria
 
-- Each deployment (`tools/deploy.ts`) gives the app a version number that always increases, otherwise Android
-  refuses to install over the current app: the minutes since 2020-01-01 at build time (`versionCode`). The
-  version name is the date and the commit: `2026.12.03 (1b96611)`. Development builds keep version 1.
+- Each deployment (`tools/deploy.ts`) numbers the app after the last commit that changed `android/`: the minutes
+  since 2020-01-01 at that commit (`versionCode`), so a new version always has a higher number, otherwise Android
+  refuses to install over the current app. The version name is the date and the commit: `2026.12.03 (1b96611)`.
+  A deployment without any change to the app keeps its version: the installed apps offer no update.
+  Development builds keep version 1.
 - The deployment refuses to run with uncommitted changes, so that the commit in the version name is the code
   deployed.
 - Each deployment publishes, next to the APK (US18), `/app/version.json`: the version number, the version name
