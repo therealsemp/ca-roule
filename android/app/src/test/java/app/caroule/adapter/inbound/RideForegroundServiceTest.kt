@@ -23,11 +23,11 @@ import org.robolectric.Shadows.shadowOf
 
 /** The service wiring on a simulated Android. GPS fixes themselves can only be checked on a real phone. */
 @RunWith(RobolectricTestRunner::class)
-class TrackingServiceTest {
+class RideForegroundServiceTest {
     private val caRouleApp = ApplicationProvider.getApplicationContext<CaRouleApp>()
 
     private fun startService(action: String?) =
-        Robolectric.buildService(TrackingService::class.java, Intent(caRouleApp, TrackingService::class.java).setAction(action))
+        Robolectric.buildService(RideForegroundService::class.java, Intent(caRouleApp, RideForegroundService::class.java).setAction(action))
             .create()
             .startCommand(0, 1)
 
@@ -43,7 +43,7 @@ class TrackingServiceTest {
 
     @Test
     fun `start without being signed in reports the problem and stops the service`() {
-        val service = startService(TrackingService.ACTION_START)
+        val service = startService(RideForegroundService.ACTION_START)
         idleUntil { caRouleApp.rideStatusFlow.value.problem != null }
 
         assertEquals(RideStatus(problem = RideProblem.StartFailed("Not signed in")), caRouleApp.rideStatusFlow.value)
@@ -90,7 +90,7 @@ class TrackingServiceTest {
 
     @Test
     fun `stop while idle does nothing`() {
-        val service = startService(TrackingService.ACTION_STOP)
+        val service = startService(RideForegroundService.ACTION_STOP)
         assertEquals(RideStatus(), caRouleApp.rideStatusFlow.value)
         assertFalse(shadowOf(service.get()).isStoppedBySelf)
     }

@@ -90,7 +90,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.caroule.BuildConfig
 import app.caroule.R
-import app.caroule.adapter.inbound.TrackingService
+import app.caroule.adapter.inbound.RideForegroundService
 import app.caroule.domain.model.Contact
 import app.caroule.domain.model.SmsDelivery
 import app.caroule.domain.model.RideProblem
@@ -143,7 +143,7 @@ fun TrackingScreen(
     val deliveries by smsDeliveries.collectAsStateWithLifecycle()
     // Chosen anew for each ride: nobody is selected when the home screen shows up again after a ride.
     var selected by rememberSaveable(status.rideInProgress?.id) { mutableStateOf(emptySet<String>()) }
-    val start = { TrackingService.start(context, contacts.map { it.id }.filter { it in selected }) }
+    val start = { RideForegroundService.start(context, contacts.map { it.id }.filter { it in selected }) }
 
     val requestPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         // Without the SMS permission the ride starts anyway; the ride screen then says the SMS could not be sent.
@@ -198,7 +198,7 @@ fun TrackingScreen(
             status = status,
             smsDeliveries = deliveries,
             onSmsDeliveriesSeen = onSmsDeliveriesSeen,
-            onStop = { TrackingService.stop(context) },
+            onStop = { RideForegroundService.stop(context) },
             onShare = { url -> shareLink(context, url) },
             modifier = modifier,
         )

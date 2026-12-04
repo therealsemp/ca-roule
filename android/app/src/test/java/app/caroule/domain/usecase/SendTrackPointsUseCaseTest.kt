@@ -142,6 +142,16 @@ class SendTrackPointsUseCaseTest {
     }
 
     @Test
+    fun `nothing is sent while the ride is stopping, the stop sends the last points`() = runTest {
+        trackingTestWiring.startRideUseCase.start()
+        recordTrackPointUseCase.record(point(1))
+        trackingTestWiring.rideStatusFlow.value = trackingTestWiring.rideStatus.copy(phase = Phase.STOPPING)
+
+        assertEquals(FlushResult.Done, sendTrackPointsUseCase.send())
+        assertEquals(0, caRouleApi.sendAttempts)
+    }
+
+    @Test
     fun `a ride ended by the server publishes RideEnded`() = runTest {
         trackingTestWiring.startRideUseCase.start()
         recordTrackPointUseCase.record(point(1))

@@ -59,6 +59,7 @@ Monorepo: `docs/` (specs), `server/` (Cloudflare Worker), `tools/` (dev scripts)
 - Kotlin, Jetpack Compose, single activity; no DI framework (`CaRouleApp` wires the adapters into the ports).
 - Run from `android/`: `./gradlew assembleDebug testDebugUnitTest lintDebug`. No emulator available in this environment (no KVM): test on a real phone.
 - Hexagonal layout (`domain/`, `adapter/`, `ui/`, see `.claude/rules/android-structure.md`). Tracking logic lives in
-  the use cases of `domain/usecase/` (plain Kotlin, unit-tested with fake ports); `adapter/inbound/TrackingService`
-  only wires GPS, timers and the notification to them.
+  the domain (plain Kotlin, unit-tested with fake ports), including when the points are sent
+  (`TrackPointSendSchedule`); the inbound adapters only wire Android to it: `RideForegroundService` keeps the app
+  alive during a ride and shows its notification, `GpsListener` records the positions.
 - Versions in `gradle/libs.versions.toml`.

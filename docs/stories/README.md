@@ -13,7 +13,7 @@ Everything that touches the infrastructure is tested before the first deployment
 4. [US14 — Sign in with Google](14-sign-in-with-google.md) — done
 5. First deployment to Cloudflare — done; [US18 — Install the app from the website](18-install-the-app-from-the-website.md) — done
 6. [US15 — Elevation gain](15-elevation-gain.md) — done
-7. Technical work: [GPS out of the tracking service](#gps-out-of-the-tracking-service), then
+7. Technical work: [GPS out of the tracking service](#gps-out-of-the-tracking-service) (done), then
    [one package per domain](#one-package-per-domain) (on its own branch)
 8. [US2 — Be tracked continuously](02-be-tracked-continuously.md): check on a real 5-hour ride
 9. [US24 — Prepare the phone](24-prepare-the-phone.md)
@@ -29,12 +29,17 @@ Changes to the code that are not user stories: nothing changes for the user, all
 
 ### GPS out of the tracking service
 
-`TrackingService` (an inbound adapter) holds the GPS code next to the Android service, the notification and the
-timers. Move the GPS to its own inbound adapter (e.g. `FusedLocationTrackPointSource`) which, like
-`BarometerAltitudeProvider`, listens to `RideStarted`/`RideEnded` to subscribe to and unsubscribe from the
-positions, and calls `RecordTrackPointUseCase` for each one. The GPS stays an inbound adapter that pushes the
-points: it gives the ride its rhythm, so no provider polled by the domain. The service keeps the Android service,
-the notification and the timers.
+**Status:** done.
+
+`TrackingService` (an inbound adapter) held the GPS code, the send timer and the decision to send the first
+accurate point at once, next to the Android service and the notification. Now:
+
+- `GpsListener` (inbound adapter), like `BarometerAltitudeProvider`, listens to `RideStarted`/`RideEnded` to
+  subscribe to and unsubscribe from the positions, and calls `RecordTrackPointUseCase` for each one. The GPS stays
+  an inbound adapter that pushes the points: it gives the ride its rhythm, so no provider polled by the domain.
+- `TrackPointSendSchedule` (domain) decides when to send: the first accurate point at once (US17), then every 30 s.
+- `RideForegroundService` (inbound adapter, formerly `TrackingService`) keeps the app alive during the ride and
+  shows its notification, with no logic of its own; it quits when the ride is over.
 
 ### One package per domain
 

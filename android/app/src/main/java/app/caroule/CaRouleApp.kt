@@ -1,6 +1,7 @@
 package app.caroule
 
 import android.app.Application
+import app.caroule.adapter.inbound.GpsListener
 import app.caroule.adapter.outbound.AndroidSmsSender
 import app.caroule.adapter.outbound.BarometerAltitudeProvider
 import app.caroule.adapter.outbound.SharedPreferencesAccountStore
@@ -18,6 +19,7 @@ import app.caroule.domain.port.CaRouleApi
 import app.caroule.domain.port.ContactStore
 import app.caroule.domain.port.TrackPointPacketQueue
 import app.caroule.domain.service.TrackPointPacketSender
+import app.caroule.domain.service.TrackPointSendSchedule
 import app.caroule.domain.usecase.AddContactUseCase
 import app.caroule.domain.usecase.CheckForUpdateUseCase
 import app.caroule.domain.usecase.CheckSignInUseCase
@@ -65,12 +67,16 @@ class CaRouleApp : Application() {
     /** Created at launch (onCreate): it listens to the ride events, and must not miss the first ride's start. */
     private lateinit var altitudeProvider: AltitudeProvider
 
-    /** For the adapters that react to the ride events; lives as long as the app. */
+    /** For the objects that react to the ride events; lives as long as the app. */
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
         super.onCreate()
         altitudeProvider = BarometerAltitudeProvider(this, rideEventFlow, applicationScope)
+        // Also created at launch, for the same reason: the GPS, which records the positions during rides, and the
+        // schedule that sends them.
+        GpsListener(this, rideEventFlow, applicationScope, recordTrackPointUseCase, reportRideProblemUseCase)
+        TrackPointSendSchedule(rideEventFlow, rideStatusFlow, applicationScope, sendTrackPointsUseCase)
     }
 
     // --- Domain ----------------------------------------------------------------------------
@@ -78,7 +84,7 @@ class CaRouleApp : Application() {
     /** The status of the ride, published by the use cases. */
     private val mutableRideStatusFlow = MutableStateFlow(RideStatus())
 
-    /** Observed by the tracking service (notification) and the screens. */
+    /** Observed by the ride's foreground service (notification) and the screens. */
     val rideStatusFlow: StateFlow<RideStatus> = mutableRideStatusFlow.asStateFlow()
 
     /**
@@ -115,6 +121,6 @@ class CaRouleApp : Application() {
     val addContactUseCase by lazy { AddContactUseCase(contactStore, mutableContactListFlow) }
     val removeContactUseCase by lazy { RemoveContactUseCase(contactStore, mutableContactListFlow) }
 
-    /** Sends the SMS at start; the tracking service drives it, the ride screen observes it. */
+    /** Sends the SMS at start; the ride's foreground service drives it, the ride screen observes it. */
     val notifyContactsAtStartUseCase by lazy { NotifyContactsAtStartUseCase(contactStore, AndroidSmsSender(this)) }
 }

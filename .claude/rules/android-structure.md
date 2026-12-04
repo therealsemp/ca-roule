@@ -12,17 +12,21 @@ domain/            the app's logic, plain Kotlin
   model/           immutable data classes: TrackPoint, TrackPointPacket, RideInProgress, User, Account,
                    RideStatus (the ride in progress, its figures and the problem to show, with its transitions:
                    rideStarted, sent, rideEnded…), RideEvent (RideStarted, RideEnded: what happened, delivered
-                   once to the adapters that react to it), RideStats, Contact, SmsDelivery, AppVersion,
+                   once to the objects that react to it), RideStats, Contact, SmsDelivery, AppVersion,
                    SignInCheck (signed in, sign-in needed, server unreachable)
   port/            interfaces the domain needs from the outside (outbound ports): CaRouleApi, RideInProgressStore,
                    TrackPointPacketQueue, AccountStore, ContactStore, SmsSender, AltitudeProvider
-  usecase/         an action triggered from outside (a screen, the tracking service), one class each, named
+  usecase/         an action triggered from outside (a screen, an inbound adapter), one class each, named
                    `<Action>UseCase`: StartRide, ResumeRide, RecordTrackPoint, SendTrackPoints, StopRide,
                    ReportRideProblem, CheckSignIn, CheckForUpdate, SignInWithGoogle, AddContact, RemoveContact,
                    NotifyContactsAtStart
-  service/         business logic shared by several use cases, never called from outside: TrackPointPacketSender
+  service/         business logic never called from outside: shared by several use cases (TrackPointPacketSender),
+                   or reacting on its own to the ride events (TrackPointSendSchedule: the first accurate point at
+                   once, then every 30 s)
 adapter/
-  inbound/         Android entry points that drive the use cases: TrackingService (GPS, timers, notification)
+  inbound/         Android entry points that drive the use cases, with no logic of their own:
+                   RideForegroundService (keeps the app alive during a ride, notification), GpsListener (records
+                   the GPS positions from RideStarted to RideEnded)
   outbound/        implementations of the ports, flat: HttpCaRouleApi, SharedPreferencesRideInProgressStore,
                    SharedPreferencesAccountStore, SharedPreferencesContactStore, FileTrackPointPacketQueue,
                    AndroidSmsSender, BarometerAltitudeProvider
@@ -31,7 +35,7 @@ ui/                Compose screens and MainActivity; ui/theme/ the brand theme (
 CaRouleApp.kt      wiring: the only place that creates adapters and plugs them into the ports; it also creates
                    the objects shared by the use cases: the flows they publish (MutableStateFlow<RideStatus>,
                    MutableStateFlow<List<Contact>>, observed as StateFlows by the service and the screens; the
-                   MutableSharedFlow<RideEvent>, collected by the adapters that react to rides) and the
+                   MutableSharedFlow<RideEvent>, collected by the objects that react to rides) and the
                    Mutex the ride use cases hold while calling the server
 ```
 
@@ -52,7 +56,7 @@ Dependency rules:
   UI turns them into texts.
 - `ui` never touches a port: it calls the use cases and observes the flows they publish, all taken from
   `CaRouleApp`. The only adapter it may touch is an Android entry point it has to start
-  (`TrackingService.start/stop`).
+  (`RideForegroundService.start/stop`).
 - No new port without a need; no interface for a single class that is not a port.
 
 Tests:

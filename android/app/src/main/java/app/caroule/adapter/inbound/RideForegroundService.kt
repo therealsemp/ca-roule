@@ -8,10 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.location.Location
 import android.os.IBinder
-import android.os.Looper
-import android.util.Log
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -20,52 +17,30 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import app.caroule.CaRouleApp
 import app.caroule.R
-import app.caroule.domain.service.FlushResult
-import app.caroule.domain.model.TrackPoint
 import app.caroule.domain.model.RideProblem
 import app.caroule.domain.model.RideStatus
 import app.caroule.domain.model.RideStatus.Phase
 import app.caroule.ui.MainActivity
-import com.google.android.gms.location.LocationCallback
-import com.google.android.gms.location.LocationRequest
-import com.google.android.gms.location.LocationResult
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * Foreground service that keeps tracking alive with the screen off (US1–US3), the entry point that drives the
- * tracking use cases: it records the GPS updates, and every [TRACK_POINT_PACKET_INTERVAL_MS] sends the new points.
- * All the tracking state lives in the domain (the use cases and the ride status they publish); this class only wires
- * Android to it.
+ * The Android foreground service of the ride: it keeps the app alive with the screen off (US1–US3), which Android
+ * requires to receive the GPS positions in the background, and shows the ride in its notification. It starts,
+ * resumes and stops the ride, and quits once the ride is over, whoever ended it. The positions are recorded through
+ * [GpsListener] and sent by the domain ([app.caroule.domain.service.TrackPointSendSchedule]).
  */
-class TrackingService : Service() {
+class RideForegroundService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val locationClient by lazy { LocationServices.getFusedLocationProviderClient(this) }
     private val caRouleApp: CaRouleApp get() = application as CaRouleApp
-    private var tickJob: Job? = null
-
-    private val locationCallback = object : LocationCallback() {
-        override fun onLocationResult(result: LocationResult) {
-            result.locations.forEach { location ->
-                // The first accurate point is sent at once (US17); the others wait for the next tick.
-                if (caRouleApp.recordTrackPointUseCase.record(location.toPoint())) {
-                    scope.launch {
-                        caRouleApp.sendTrackPointsUseCase.send()
-                        updateNotification()
-                    }
-                }
-            }
-        }
-    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -80,7 +55,6 @@ class TrackingService : Service() {
     }
 
     override fun onDestroy() {
-        locationClient.removeLocationUpdates(locationCallback)
         scope.cancel()
         super.onDestroy()
     }
@@ -91,7 +65,7 @@ class TrackingService : Service() {
         goForeground(getString(R.string.notification_starting))
         scope.launch {
             val rideInProgress = caRouleApp.startRideUseCase.start() ?: return@launch quit()
-            track()
+            showRide()
             caRouleApp.notifyContactsAtStartUseCase.notify(contactIds, getString(R.string.sms_ride_started, rideInProgress.shareUrl))
         }
     }
@@ -99,52 +73,34 @@ class TrackingService : Service() {
     private fun resume() {
         if (caRouleApp.resumeRideUseCase.resume() == null) return quit()
         goForeground(getString(R.string.notification_title))
-        track()
+        showRide()
     }
 
-    private fun track() {
-        updateNotification()
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, LOCATION_INTERVAL_MS)
-            .setMinUpdateIntervalMillis(LOCATION_MIN_INTERVAL_MS)
-            .build()
-        try {
-            locationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Location permission missing", e)
-            caRouleApp.reportRideProblemUseCase.report(RideProblem.LocationPermissionMissing)
-        }
-
-        tickJob = scope.launch {
-            launch {
-                // Keeps the age of the last send in the notification current between two sends.
-                while (isActive) {
+    /** Shows the ride in the notification until it is over: stopped, or ended by the server (US10). */
+    private fun showRide() {
+        scope.launch {
+            val notificationJob = launch {
+                launch {
+                    // Follows the ride status (a send, a problem…), and keeps the age of the last send current between two.
+                    caRouleApp.rideStatusFlow
+                        .map { notificationText(this@RideForegroundService, it, System.currentTimeMillis()) }
+                        .distinctUntilChanged()
+                        .collect(::showInNotification)
+                }
+                while (true) {
                     delay(NOTIFICATION_REFRESH_MS)
                     updateNotification()
                 }
             }
-            while (isActive) {
-                delay(TRACK_POINT_PACKET_INTERVAL_MS)
-                if (caRouleApp.sendTrackPointsUseCase.send() == FlushResult.RideEnded) return@launch endedByServer()
-                updateNotification()
-            }
-        }
-    }
-
-    private fun stop() {
-        if (caRouleApp.rideStatusFlow.value.phase != Phase.TRACKING) return
-        locationClient.removeLocationUpdates(locationCallback)
-        tickJob?.cancel()
-        scope.launch {
-            caRouleApp.stopRideUseCase.stop()
+            caRouleApp.rideStatusFlow.first { it.phase == Phase.IDLE }
+            // So that the notification removed by quit() is not shown again.
+            notificationJob.cancel()
             quit()
         }
     }
 
-    /** The server has ended the ride (e.g. forgotten for 12 h, US10): tracking stops as after a normal stop. */
-    private fun endedByServer() {
-        locationClient.removeLocationUpdates(locationCallback)
-        tickJob?.cancel()
-        quit()
+    private fun stop() {
+        scope.launch { caRouleApp.stopRideUseCase.stop() }
     }
 
     private fun quit() {
@@ -160,7 +116,10 @@ class TrackingService : Service() {
     }
 
     private fun updateNotification() {
-        val text = notificationText(this, caRouleApp.rideStatusFlow.value, System.currentTimeMillis())
+        showInNotification(notificationText(this, caRouleApp.rideStatusFlow.value, System.currentTimeMillis()))
+    }
+
+    private fun showInNotification(text: String) {
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
     }
 
@@ -169,7 +128,7 @@ class TrackingService : Service() {
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
         val stop = PendingIntent.getService(
-            this, 1, Intent(this, TrackingService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
+            this, 1, Intent(this, RideForegroundService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
@@ -195,7 +154,6 @@ class TrackingService : Service() {
     }
 
     companion object {
-        private const val TAG = "TrackingService"
         internal const val ACTION_START = "app.caroule.START"
         internal const val ACTION_STOP = "app.caroule.STOP"
         private const val EXTRA_CONTACT_IDS = "contact_ids"
@@ -203,31 +161,21 @@ class TrackingService : Service() {
         private const val CHANNEL_ID = "ride_tracking"
         private const val NOTIFICATION_ID = 1
 
-        const val LOCATION_INTERVAL_MS = 2_000L
-        const val LOCATION_MIN_INTERVAL_MS = 2_000L
-        const val TRACK_POINT_PACKET_INTERVAL_MS = 30_000L
         private const val NOTIFICATION_REFRESH_MS = 10_000L
 
         /** Starts a ride and sends the SMS to the contacts [contactIds]. */
         fun start(context: Context, contactIds: List<String>) {
-            val intent = Intent(context, TrackingService::class.java)
+            val intent = Intent(context, RideForegroundService::class.java)
                 .setAction(ACTION_START)
                 .putStringArrayListExtra(EXTRA_CONTACT_IDS, ArrayList(contactIds))
             ContextCompat.startForegroundService(context, intent)
         }
 
         fun stop(context: Context) {
-            context.startService(Intent(context, TrackingService::class.java).setAction(ACTION_STOP))
+            context.startService(Intent(context, RideForegroundService::class.java).setAction(ACTION_STOP))
         }
     }
 }
-
-private fun Location.toPoint() = TrackPoint(
-    t = time,
-    lat = latitude,
-    lon = longitude,
-    acc = if (hasAccuracy()) accuracy.toDouble() else null,
-)
 
 /**
  * Text of the ride notification: start time and age of the last successful send, which tells that all is well
