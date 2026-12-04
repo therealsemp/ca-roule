@@ -131,6 +131,7 @@ fun SignInScreen(
             }
             // As on the home screen: the button low, just above the cyclist, who hides the version here too.
             Spacer(Modifier.weight(0.05f))
+            Spacer(Modifier.height(42.dp))
             VersionBehindCyclist()
         }
     }

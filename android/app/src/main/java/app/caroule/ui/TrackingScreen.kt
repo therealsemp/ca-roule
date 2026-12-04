@@ -277,8 +277,10 @@ private fun HomeContent(
                 // Discreet too (a missing permission is asked again at start anyway, US24), but a warning.
                 onPreparePhone?.let { DiscreetLine(stringResource(R.string.tracking_permissions_incomplete), it, warning = true) }
             }
-            // Almost no free space below the button: the block sits low, near the thumb, just above the cyclist.
+            // Little free space below the button: the block sits low, near the thumb, a little above the cyclist (raised
+            // by 70% of the start button's height after a test on a phone).
             Spacer(Modifier.weight(0.05f))
+            Spacer(Modifier.height(42.dp))
             VersionBehindCyclist()
         }
     }
