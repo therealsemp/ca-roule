@@ -305,6 +305,9 @@ describe("app download page", () => {
     const res = await call("/app");
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toContain("text/html");
-    expect(await res.text()).toContain('href="/app/caroule.apk"');
+    const page = await res.text();
+    expect(page).toContain('href="/app/caroule.apk"');
+    // Android blocks the SMS permission of an app installed outside the store until it is allowed by hand (US20).
+    expect(page).toContain("Autoriser les paramètres restreints");
   });
 });

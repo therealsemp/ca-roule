@@ -2,7 +2,7 @@
 
 **Role:** Cyclist
 
-**Status:** done; receiving the SMS and the "restricted settings" step are still to be checked on a real phone.
+**Status:** done; receiving the SMS is still to be checked on a real phone.
 
 As a cyclist, I want to pick in one tap per person who gets the tracking link by SMS when I start, so that my
 loved ones are told without me sharing the link by hand. I start with gloves on, between my watch and my bike
@@ -43,6 +43,6 @@ Replaces the e-mail at start (former US6 and US7).
 ## Notes
 
 - Needs the `SEND_SMS` permission: the Play Store keeps it for messaging apps, which does not matter outside the
-  store (US18). For an app installed outside the store, recent Android versions may require allowing
-  "restricted settings" in the app info once: to check on the phone.
+  store (US18). Android blocks it for an app installed outside the store until "restricted settings" are allowed
+  in the app info, once (seen on the developer's phone): the download page `/app` gives the steps.
 - SMS go through the mobile network, without mobile data.
