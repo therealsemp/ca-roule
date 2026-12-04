@@ -1,9 +1,9 @@
-// Tracking page: polls the public view API every 30 s and draws the ride on a Leaflet map.
+// Tracking page: polls the public view API every 30 s, in step with the phone's packets, and draws the ride on a
+// Leaflet map.
 // The texts and states shown are computed in ride-view.js; this file only does DOM, map and polling.
-import { LOAD_ERROR, UNAVAILABLE, describeRide, describeStats } from "./ride-view.js";
+import { LOAD_ERROR, UNAVAILABLE, describeRide, describeStats, nextRefreshDelay } from "./ride-view.js";
 import { computeStats } from "./stats.js";
 
-const REFRESH_MS = 30_000;
 /** How often the "il y a 8 s" texts and the stale state are recomputed between two polls. */
 const CLOCK_MS = 5_000;
 
@@ -134,6 +134,7 @@ function renderUnavailable() {
 
 let pollTimer = null;
 let clockTimer = null;
+let stopped = false;
 
 async function refresh() {
   try {
@@ -162,14 +163,15 @@ async function refresh() {
     if (ride) renderClock();
     else setStatus(LOAD_ERROR);
   }
+  if (!stopped) pollTimer = setTimeout(refresh, nextRefreshDelay(rawPoints.at(-1)?.t, Date.now()));
 }
 
 function stopTimers() {
-  clearInterval(pollTimer);
+  stopped = true;
+  clearTimeout(pollTimer);
   clearInterval(clockTimer);
 }
 
-// Polling stops once the ride has ended or is unknown (see stopTimers()).
-pollTimer = setInterval(refresh, REFRESH_MS);
+// Each poll schedules the next one; polling stops once the ride has ended or is unknown (see stopTimers()).
 clockTimer = setInterval(renderClock, CLOCK_MS);
 refresh();

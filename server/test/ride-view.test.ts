@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   CONNECTION_ERROR,
   INTERRUPTED_AFTER_MS,
+  PACKET_INTERVAL_MS,
+  REFRESH_MARGIN_MS,
   STALE_AFTER_MS,
   describeRide,
   describeStats,
   formatAge,
   formatDuration,
   formatTime,
+  nextRefreshDelay,
   ofName,
   ridePhase,
   // @ts-expect-error plain JS module served to the browser, no type declarations
@@ -190,5 +193,28 @@ describe("describeRide", () => {
   it("ignores connection problems once the ride has ended", () => {
     const view = describeRide(ride({ endedAt: T9H }), stats(T9H, T9H), opts(T9H, { connectionError: true }));
     expect(view.status.kind).toBe("ended");
+  });
+});
+
+describe("nextRefreshDelay", () => {
+  const S = 1_000;
+
+  it("polls just after the next packet is due: last point + 30 s + margin", () => {
+    expect(PACKET_INTERVAL_MS).toBe(30 * S);
+    expect(REFRESH_MARGIN_MS).toBe(5 * S);
+    // Last point 3 s ago: the next packet is due in 27 s, polled 5 s later.
+    expect(nextRefreshDelay(T9H, T9H + 3 * S)).toBe(32 * S);
+    // Page opened long after the last point arrived, but before the next one is due.
+    expect(nextRefreshDelay(T9H, T9H + 34 * S)).toBe(1 * S);
+  });
+
+  it("keeps the phone's step when a packet is late", () => {
+    // Due at +35 s, not there yet at +36 s: the next one is due 30 s after the late one.
+    expect(nextRefreshDelay(T9H, T9H + 36 * S)).toBe(29 * S);
+    expect(nextRefreshDelay(T9H, T9H + 10 * MIN + 5 * S)).toBe(30 * S);
+  });
+
+  it("polls every 30 s while no point has arrived", () => {
+    expect(nextRefreshDelay(undefined, T9H)).toBe(30 * S);
   });
 });

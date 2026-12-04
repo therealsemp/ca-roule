@@ -10,6 +10,30 @@ export const STALE_AFTER_MS = 5 * 60_000;
  */
 export const INTERRUPTED_AFTER_MS = 2 * 60 * 60_000;
 
+// --- Refresh ---------------------------------------------------------------------------------
+
+/** The phone sends a packet every 30 s (docs/specifications.md); the page polls as often. */
+export const PACKET_INTERVAL_MS = 30_000;
+
+/**
+ * How long after a packet is due the page polls: the phone sends it at most 2 s after its last point, plus the
+ * network and the gap between the phone's clock and the browser's.
+ */
+export const REFRESH_MARGIN_MS = 5_000;
+
+/**
+ * Delay until the next poll, in step with the phone: just after its next packet is due (last point + 30 s +
+ * margin), so that a packet shows soon after it arrives, with no more polls than every 30 s. Recomputed after each
+ * poll, so the page follows the phone's actual rhythm. A packet late (no network) keeps the same step, 30 s later;
+ * without any point yet, in 30 s.
+ */
+export function nextRefreshDelay(lastPointT, now) {
+  if (lastPointT === undefined) return PACKET_INTERVAL_MS;
+  const due = lastPointT + PACKET_INTERVAL_MS + REFRESH_MARGIN_MS;
+  if (due > now) return due - now;
+  return PACKET_INTERVAL_MS - ((now - due) % PACKET_INTERVAL_MS);
+}
+
 // --- Formatting (French) ---------------------------------------------------------------------
 
 const number1 = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });

@@ -8,7 +8,7 @@ Chosen stack: Cloudflare Workers + D1 on the server, Leaflet on the tracking pag
 | HTTP routing | Hono | Lightweight framework built for Workers, also runs on Node | Hand-rolled routing |
 | Database | Cloudflare D1 (SQLite) | Bound to the Worker, not exposed to the Internet; 500 MB per database on the free tier | SQLite on a VM, Supabase |
 | Tracking page | HTML + vanilla JS + Leaflet, served by the Worker | Single page, no build step; Stadia Maps "OSM Bright" tiles, free with the site's domain authorised | Svelte if the UI grows |
-| Refresh | Polling every 30 s | Consistent with the upload frequency, no server-side state | Server-Sent Events |
+| Refresh | Polling every 30 s, in step with the phone's packets (5 s after the next one is due) | Consistent with the upload frequency, no server-side state; the position shown is 5 to 35 s old instead of 0 to 60 s | Server-Sent Events |
 | Android app | Kotlin, Jetpack Compose | Current standard, a single activity is enough | — |
 | Location | FusedLocationProviderClient in a foreground service of type location | Only reliable way to track in the background on Android 14+ (a PWA cannot) | — |
 | Offline queue | One JSON file per packet | Persists unsent packets, survives an app restart; no annotation processing | Room |
