@@ -10,6 +10,7 @@ import app.caroule.ride.model.RideInProgress
 import app.caroule.ride.model.RideProblem
 import app.caroule.ride.model.RideStatus
 import app.caroule.ride.model.RideStatus.Phase
+import app.caroule.ride.model.RideType
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -58,7 +59,7 @@ class RideForegroundServiceTest {
 
     @Test
     fun `a system restart resumes the ride in progress, in the foreground`() {
-        SharedPreferencesRideInProgressStore(caRouleApp).save(RideInProgress("r1", "https://x/s/r1", 42))
+        SharedPreferencesRideInProgressStore(caRouleApp).save(RideInProgress("r1", "https://x/s/r1", 42, RideType.CYCLING))
 
         val service = startService(action = null)
 
@@ -76,15 +77,15 @@ class RideForegroundServiceTest {
 
         assertEquals(
             "Départ à 14 h 05 · position envoyée il y a 12 s",
-            notificationText(caRouleApp, RideStatus(Phase.TRACKING, rideInProgress = RideInProgress("r1", "https://x/s/r1", start), lastSentAt = now - 12_000), now),
+            notificationText(caRouleApp, RideStatus(Phase.TRACKING, rideInProgress = RideInProgress("r1", "https://x/s/r1", start, RideType.CYCLING), lastSentAt = now - 12_000), now),
         )
         assertEquals(
             "Départ à 14 h 05 · position envoyée il y a 3 min · 2 paquets en attente de réseau",
-            notificationText(caRouleApp, RideStatus(Phase.TRACKING, rideInProgress = RideInProgress("r1", "https://x/s/r1", start), lastSentAt = now - 200_000, pendingTrackPointPackets = 2), now),
+            notificationText(caRouleApp, RideStatus(Phase.TRACKING, rideInProgress = RideInProgress("r1", "https://x/s/r1", start, RideType.CYCLING), lastSentAt = now - 200_000, pendingTrackPointPackets = 2), now),
         )
         assertEquals(
             "Départ à 14 h 05 · en attente du premier envoi · jeton refusé",
-            notificationText(caRouleApp, RideStatus(Phase.TRACKING, rideInProgress = RideInProgress("r1", "https://x/s/r1", start), problem = RideProblem.TokenRejected), now),
+            notificationText(caRouleApp, RideStatus(Phase.TRACKING, rideInProgress = RideInProgress("r1", "https://x/s/r1", start, RideType.CYCLING), problem = RideProblem.TokenRejected), now),
         )
     }
 

@@ -5,6 +5,7 @@ import app.caroule.account.model.SignInCheck
 import app.caroule.account.model.User
 import app.caroule.ride.model.RideInProgress
 import app.caroule.ride.model.RideStatus
+import app.caroule.ride.model.RideType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -48,7 +49,7 @@ class CheckSignInUseCaseTest {
 
     @Test
     fun `during a ride, the server is not asked`() = runTest {
-        rideStatusFlow.value = RideStatus().rideStarted(RideInProgress("r1", "https://x/s/r1", 42))
+        rideStatusFlow.value = RideStatus().rideStarted(RideInProgress("r1", "https://x/s/r1", 42, RideType.CYCLING))
         accountApi.online = false
         assertEquals(SignInCheck.SignedIn(account), checkSignInUseCase.check())
         assertEquals(0, accountApi.meCalls)

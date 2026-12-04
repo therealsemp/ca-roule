@@ -33,8 +33,9 @@ const start = L.circleMarker([0, 0], { radius: 6, weight: 3, fillOpacity: 1 });
 
 const icon = (name) => `<svg class="icon"><use href="#i-${name}" /></svg>`;
 const labelOptions = { permanent: true, direction: "right", className: "rider-label" };
+const riderIcon = (name) => L.divIcon({ className: "", html: `<div class="rider live">${icon(name)}</div>`, iconSize: [40, 40] });
 const rider = L.marker([0, 0], {
-  icon: L.divIcon({ className: "", html: `<div class="rider live">${icon("bike")}</div>`, iconSize: [40, 40] }),
+  icon: riderIcon("bike"),
   keyboard: false,
 }).bindTooltip("", { ...labelOptions, offset: [24, 0] });
 const finish = L.marker([0, 0], {
@@ -69,6 +70,16 @@ function setStatus({ kind, icon, title, text }) {
   $("status-text").textContent = text;
 }
 
+/** The ride type's icon before the subtitle and on the rider's marker, set once its type is known. */
+let rideTypeIcon = null;
+function setRideTypeIcon(name) {
+  if (name === rideTypeIcon) return;
+  rideTypeIcon = name;
+  $("subtitle-icon-use").setAttribute("href", `#i-${name}`);
+  $("subtitle-icon").removeAttribute("hidden");
+  rider.setIcon(riderIcon(name));
+}
+
 const labelHtml = ({ name, text }) => `<strong>${escapeHtml(name)}</strong><span>${escapeHtml(text)}</span>`;
 
 /** Everything that depends on the current time ("il y a 8 s", stale state). Runs every few seconds. */
@@ -83,6 +94,7 @@ function renderClock() {
   $("badge").dataset.kind = view.badge.kind;
   $("badge").textContent = view.badge.text;
   $("subtitle").textContent = view.subtitle;
+  setRideTypeIcon(view.icon);
   setStatus(view.status);
   if (view.mapLabel) (view.phase === "ended" ? finish : rider).setTooltipContent(labelHtml(view.mapLabel));
 }

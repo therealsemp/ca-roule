@@ -21,7 +21,7 @@ const MIN = 60_000;
 /** 2026-06-01 09:00 in Paris (UTC+2 in summer). */
 const T9H = Date.UTC(2026, 5, 1, 7, 0);
 
-const ride = (overrides = {}) => ({ cyclist: "Julien", startedAt: T9H, endedAt: null, ...overrides });
+const ride = (overrides = {}) => ({ cyclist: "Julien", type: "cycling", startedAt: T9H, endedAt: null, ...overrides });
 const stats = (firstT: number | null, lastT: number | null) => ({
   distanceM: 0,
   avgSpeedKmh: null,
@@ -128,7 +128,8 @@ describe("describeRide", () => {
       avatar: "J",
       title: "Julien est en sortie",
       badge: { kind: "live", text: "En direct" },
-      subtitle: "Dernière position : il y a 8 s",
+      subtitle: "Sortie à vélo · dernière position : il y a 8 s",
+      icon: "bike",
       status: { kind: "ok", icon: "shield", title: "Le suivi fonctionne normalement." },
       mapLabel: { name: "Julien", text: "il y a 8 s" },
     });
@@ -139,7 +140,7 @@ describe("describeRide", () => {
     expect(view).toMatchObject({
       phase: "waiting",
       badge: { kind: "neutral", text: "En attente" },
-      subtitle: "Sortie démarrée à 09 h 00",
+      subtitle: "Sortie à vélo démarrée à 09 h 00",
       status: { kind: "neutral", icon: "hourglass" },
       mapLabel: null,
     });
@@ -150,7 +151,7 @@ describe("describeRide", () => {
     expect(view).toMatchObject({
       phase: "stale",
       badge: { kind: "stale", text: "Pas de nouvelles" },
-      subtitle: "Dernière position : il y a 10 min",
+      subtitle: "Sortie à vélo · dernière position : il y a 10 min",
       status: { kind: "warn", icon: "alert", title: "Pas de nouvelles depuis 09 h 28." },
     });
   });
@@ -161,7 +162,7 @@ describe("describeRide", () => {
       phase: "interrupted",
       title: "Suivi de Julien interrompu",
       badge: { kind: "stale", text: "Interrompu" },
-      subtitle: "Dernière position : il y a 2 h 18",
+      subtitle: "Sortie à vélo · dernière position : il y a 2 h 18",
       status: { kind: "warn", icon: "alert", title: "Suivi interrompu, dernière position à 11 h 42." },
       mapLabel: { name: "Julien", text: "il y a 2 h 18" },
     });
@@ -178,9 +179,21 @@ describe("describeRide", () => {
       avatar: "A",
       title: "Sortie d'Alex terminée",
       badge: { kind: "ended", text: "Terminée" },
-      subtitle: "Sortie démarrée à 09 h 02, terminée à 11 h 42",
+      subtitle: "Sortie à vélo démarrée à 09 h 02, terminée à 11 h 42",
       status: { kind: "ended", icon: "check", title: "Sortie terminée à 11 h 42.", text: "Alex a arrêté le suivi." },
       mapLabel: { name: "Alex", text: "arrivée à 11 h 42" },
+    });
+  });
+
+  it("names the ride and picks the icon after its type, the rest unchanged", () => {
+    const running = describeRide(ride({ type: "running" }), stats(null, null), opts(T9H + MIN));
+    expect(running).toMatchObject({ title: "Julien est en sortie", subtitle: "Course à pied démarrée à 09 h 00", icon: "run" });
+
+    const walking = describeRide(ride({ type: "walking", endedAt: T9H + 60 * MIN }), stats(T9H, T9H + 60 * MIN), opts(T9H + 90 * MIN));
+    expect(walking).toMatchObject({
+      title: "Sortie de Julien terminée",
+      subtitle: "Marche démarrée à 09 h 00, terminée à 10 h 00",
+      icon: "walk",
     });
   });
 

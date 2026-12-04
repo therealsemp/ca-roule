@@ -96,6 +96,7 @@ class MainActivity : ComponentActivity() {
                         },
                         updateApkUrl = updateApkUrl,
                         onPreparePhone = if (permissionsGranted) null else ({ preparingPhone = true }),
+                        lastRideType = caRouleApp.startRideUseCase.lastRideType(),
                     )
                 }
             }

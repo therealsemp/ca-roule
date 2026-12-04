@@ -21,17 +21,17 @@ wiring.
     outbound/      implementations of the ports, flat
 
 ride/              the ride and its tracking
-  model/           TrackPoint, TrackPointPacket, RideInProgress, RideStatus (the ride in progress, its figures and
+  model/           TrackPoint, TrackPointPacket, RideType, RideInProgress, RideStatus (the ride in progress, its figures and
                    the problem to show, with its transitions: rideStarted, sent, rideEnded…), RideEvent
                    (RideStarted, RideEnded: what happened, delivered once to the objects that react to it), RideStats
-  port/            RideApi, RideInProgressStore, TrackPointPacketQueue, AltitudeProvider
+  port/            RideApi, RideInProgressStore, LastRideTypeStore, TrackPointPacketQueue, AltitudeProvider
   usecase/         StartRide, ResumeRide, RecordTrackPoint, SendTrackPoints, StopRide, ReportRideProblem
   service/         TrackPointPacketSender (shared by sending and stopping), TrackPointSendSchedule (the first
                    accurate point at once, then every 30 s)
   adapter/inbound/ RideForegroundService (keeps the app alive during a ride, notification), GpsListener (records
                    the GPS positions from RideStarted to RideEnded)
-  adapter/outbound/ HttpRideApi, SharedPreferencesRideInProgressStore, FileTrackPointPacketQueue,
-                   BarometerAltitudeProvider
+  adapter/outbound/ HttpRideApi, SharedPreferencesRideInProgressStore, SharedPreferencesLastRideTypeStore,
+                   FileTrackPointPacketQueue, BarometerAltitudeProvider
 account/           Google sign-in and the account signed in on the phone
   model/           Account, User, SignInCheck (signed in, sign-in needed, server unreachable)
   port/            AccountApi, AccountStore

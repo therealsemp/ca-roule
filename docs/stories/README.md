@@ -21,7 +21,7 @@ Everything that touches the infrastructure is tested before the first deployment
 11. [US19 — Update the app](19-update-the-app.md) — done
 12. [US21 — SMS at the end of the ride](21-sms-at-the-end-of-the-ride.md)
 13. [US23 — Server unreachable at launch](23-server-unreachable-at-launch.md) — done
-14. [US16 — Ride type](16-ride-type.md)
+14. [US16 — Ride type](16-ride-type.md) — done
 
 ## Technical work
 
@@ -92,7 +92,7 @@ token cleared on signing in again); the other domains depend on `shared/` only. 
 
 ## Later (epics)
 
-- [US16 — Ride type](16-ride-type.md) — not started
+- [US16 — Ride type](16-ride-type.md) — done
 - [US21 — SMS at the end of the ride](21-sms-at-the-end-of-the-ride.md) — not started
 
 Ideas not yet turned into stories: [../ideas.md](../ideas.md).

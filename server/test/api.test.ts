@@ -42,6 +42,7 @@ const stop = (rideId: string, token = ALICE_TOKEN) => call(`/api/rides/${rideId}
 
 interface View {
   cyclist: string;
+  type: string;
   startedAt: number;
   endedAt: number | null;
   packets: { t: number; p: unknown[] }[];
@@ -182,6 +183,24 @@ describe("rides", () => {
     expect(data.startedAt).toBeGreaterThanOrEqual(before);
   });
 
+  it("stores the ride type sent at start and returns it on the public view", async () => {
+    const res = await call("/api/rides", { method: "POST", token: ALICE_TOKEN, json: { type: "running" } });
+    expect(res.status).toBe(201);
+    const ride = await res.json<{ id: string }>();
+    expect((await view(ride.id)).type).toBe("running");
+  });
+
+  it("starts a bike ride when no type is sent (apps released before US16)", async () => {
+    const ride = await startRide();
+    expect((await view(ride.id)).type).toBe("cycling");
+  });
+
+  it("refuses an unknown ride type", async () => {
+    const res = await call("/api/rides", { method: "POST", token: ALICE_TOKEN, json: { type: "swimming" } });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_ride_type" });
+  });
+
   it("stores packets and serves them on the public view, identified by their first point", async () => {
     const ride = await startRide();
     expect((await sendTrackPointPacket(ride.id, [point(1000), point(2000)])).status).toBe(204);
@@ -189,6 +208,7 @@ describe("rides", () => {
 
     const v = await view(ride.id);
     expect(v.cyclist).toBe("Alice");
+    expect(v.type).toBe("cycling");
     expect(v.endedAt).toBeNull();
     expect(v.packets).toEqual([
       { t: 1000, p: [point(1000), point(2000)] },

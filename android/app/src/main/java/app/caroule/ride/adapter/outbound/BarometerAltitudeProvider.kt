@@ -38,7 +38,7 @@ class BarometerAltitudeProvider(context: Context, rideEventFlow: SharedFlow<Ride
             scope.launch {
                 rideEventFlow.collect { rideEvent ->
                     when (rideEvent) {
-                        RideEvent.RideStarted -> sensorManager.registerListener(pressureListener, barometer, MEASURE_INTERVAL_US)
+                        is RideEvent.RideStarted -> sensorManager.registerListener(pressureListener, barometer, MEASURE_INTERVAL_US)
                         RideEvent.RideEnded -> {
                             sensorManager.unregisterListener(pressureListener)
                             // Not carried over to the next ride, whose first points would get an old altitude.

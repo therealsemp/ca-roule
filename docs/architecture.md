@@ -4,7 +4,7 @@ Guiding principle: the app sends packets of points, the Worker stores them in D1
 
 ```mermaid
 flowchart LR
-    App["Android app<br/>Kotlin, GPS service<br/>a point every 2 s"]
+    App["Android app<br/>Kotlin, GPS service<br/>a point every 2 to 5 s"]
     Admin["Administrator<br/>profiles and tokens<br/>migrations, secrets"]
     subgraph CF["Cloudflare (free tier)"]
         Worker["Worker (Hono, TS)<br/>API and tracking page<br/>packet storage"]
@@ -39,7 +39,7 @@ The app pushes its packets to the Worker and texts the tracking link to the chos
 | --- | --- | --- |
 | user | id, email, first_name, created_at | Created with the admin script; email identifies the user, first_name is shown to followers |
 | token | token_hash, user_id, created_at | API tokens (SHA-256 hashes); several per user allowed |
-| ride | id, user_id, started_at, ended_at | id = 128 random bits, also the share link; empty ended_at = in progress |
+| ride | id, user_id, type, started_at, ended_at | id = 128 random bits, also the share link; type = cycling, running or walking (US16); empty ended_at = in progress |
 | track_point_packet | ride_id, t, received_at, points (JSON: `{t, lat, lon, acc, alt}` per point, `alt` only when measured) | Primary key (ride_id, t), t = time of the first point; one row per upload |
 
 Scheduled jobs (`server/src/jobs/`), run by a Cron Trigger twice a day: `end-forgotten-rides` ends the rides

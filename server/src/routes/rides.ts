@@ -2,7 +2,7 @@
 import { Hono } from "hono";
 import { randomToken } from "../lib/crypto";
 import { requireUser } from "../middleware/auth";
-import type { AppEnv, Ride, TrackPoint, TrackPointPacket } from "../models";
+import { RIDE_TYPES, type AppEnv, type Ride, type RideType, type TrackPoint, type TrackPointPacket } from "../models";
 import { insertTrackPointPacket } from "../repositories/track-point-packet";
 import { endRide, findRide, insertRide } from "../repositories/ride";
 
@@ -11,9 +11,13 @@ export const rideRoutes = new Hono<AppEnv>();
 rideRoutes.use("*", requireUser);
 
 rideRoutes.post("/", async (c) => {
+  const type = toRideType(await c.req.json().catch(() => null));
+  if (type === null) return c.json({ error: "invalid_ride_type" }, 400);
+
   const ride: Ride = {
     id: randomToken(16),
     userId: c.get("user").id,
+    type,
     startedAt: Date.now(),
     endedAt: null,
   };
@@ -45,6 +49,16 @@ rideRoutes.post("/:id/stop", async (c) => {
 });
 
 // --- JSON received by these routes -> domain model ------------------------------------------
+
+/**
+ * Reads the type from the body of `POST /` (`{type}`, docs/api.md). No body, or no type, is a bike ride: the apps
+ * released before US16 send none. Returns null if the type is unknown.
+ */
+function toRideType(body: unknown): RideType | null {
+  const type = typeof body === "object" && body !== null ? (body as Record<string, unknown>).type : undefined;
+  if (type === undefined) return "cycling";
+  return RIDE_TYPES.find((known) => known === type) ?? null;
+}
 
 const MAX_POINTS_PER_TRACK_POINT_PACKET = 1000;
 

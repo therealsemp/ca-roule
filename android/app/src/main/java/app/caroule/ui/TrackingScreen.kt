@@ -38,6 +38,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -76,6 +78,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -96,6 +99,7 @@ import app.caroule.ride.adapter.inbound.RideForegroundService
 import app.caroule.ride.model.RideProblem
 import app.caroule.ride.model.RideStatus
 import app.caroule.ride.model.RideStatus.Phase
+import app.caroule.ride.model.RideType
 import app.caroule.ui.theme.brand
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -139,13 +143,16 @@ fun TrackingScreen(
     updateApkUrl: String? = null,
     /** Opens "Préparer ton téléphone" (US24); null when every permission is granted. */
     onPreparePhone: (() -> Unit)? = null,
+    /** The type preselected on the home screen: the last one started (US16). */
+    lastRideType: RideType = RideType.CYCLING,
 ) {
     val context = LocalContext.current
     val status by status.collectAsStateWithLifecycle()
     val deliveries by smsDeliveries.collectAsStateWithLifecycle()
     // Chosen anew for each ride: nobody is selected when the home screen shows up again after a ride.
     var selected by rememberSaveable(status.rideInProgress?.id) { mutableStateOf(emptySet<String>()) }
-    val start = { RideForegroundService.start(context, contacts.map { it.id }.filter { it in selected }) }
+    var rideType by rememberSaveable { mutableStateOf(lastRideType) }
+    val start = { RideForegroundService.start(context, rideType, contacts.map { it.id }.filter { it in selected }) }
 
     val requestPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         // Without the SMS permission the ride starts anyway; the ride screen then says the SMS could not be sent.
@@ -183,6 +190,8 @@ fun TrackingScreen(
                 )
             },
             notified = contacts.filter { it.id in selected },
+            rideType = rideType,
+            onRideTypeChange = { rideType = it },
             onStart = {
                 val missing = buildList {
                     add(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -202,7 +211,7 @@ fun TrackingScreen(
             smsDeliveries = deliveries,
             onSmsDeliveriesSeen = onSmsDeliveriesSeen,
             onStop = { RideForegroundService.stop(context) },
-            onShare = { url -> shareLink(context, url) },
+            onShare = { url -> shareLink(context, url, status.rideInProgress?.type ?: RideType.CYCLING) },
             modifier = modifier,
         )
     }
@@ -221,6 +230,8 @@ private fun HomeContent(
     contacts: @Composable (enabled: Boolean) -> Unit,
     /** The contacts selected, named on the start button. */
     notified: List<Contact>,
+    rideType: RideType,
+    onRideTypeChange: (RideType) -> Unit,
     onStart: () -> Unit,
     onSignInAgain: () -> Unit,
     /** Installs the newer version of the app; null if there is none. */
@@ -236,7 +247,7 @@ private fun HomeContent(
         ) {
             // The title sits high; the free space goes between it and the start block, which stays near the thumb.
             Spacer(Modifier.weight(0.15f))
-            Image(painterResource(R.drawable.logo_mark), contentDescription = null, modifier = Modifier.size(132.dp))
+            Image(painterResource(R.drawable.logo_mark), contentDescription = null, modifier = Modifier.size(104.dp))
             Spacer(Modifier.height(4.dp))
             if (firstName == null) {
                 Text(stringResource(R.string.tracking_home_question), style = MaterialTheme.typography.displayLarge, color = brand.text)
@@ -249,8 +260,9 @@ private fun HomeContent(
                     textAlign = TextAlign.Center,
                 )
             }
-            // A wide gap after the title, a narrow one between the contacts and the button: they go together.
-            Spacer(Modifier.weight(0.65f).heightIn(min = 48.dp))
+            // A wide gap after the title, which only greets; the contacts, the ride type and the button go together,
+            // low, near the thumb.
+            Spacer(Modifier.weight(0.8f).heightIn(min = 48.dp))
             if (checkingSignIn) {
                 val checking = stringResource(R.string.tracking_checking_sign_in)
                 CircularProgressIndicator(
@@ -259,14 +271,14 @@ private fun HomeContent(
                     modifier = Modifier.size(36.dp).semantics { contentDescription = checking },
                 )
             } else {
-                HomeActions(status, serverUnreachable, contacts, notified, onStart, onSignInAgain, onRetry)
+                HomeActions(status, serverUnreachable, contacts, notified, rideType, onRideTypeChange, onStart, onSignInAgain, onRetry)
                 // Discreet, below the start button: an update never stands in the way of a ride (US19).
                 onUpdate?.let { DiscreetLine(stringResource(R.string.tracking_update_available), it) }
                 // Discreet too (a missing permission is asked again at start anyway, US24), but a warning.
                 onPreparePhone?.let { DiscreetLine(stringResource(R.string.tracking_permissions_incomplete), it, warning = true) }
             }
-            // The free space goes below the button, then the hills keep their own room.
-            Spacer(Modifier.weight(0.3f))
+            // Almost no free space below the button: the block sits low, near the thumb, just above the cyclist.
+            Spacer(Modifier.weight(0.05f))
             VersionBehindCyclist()
         }
     }
@@ -294,13 +306,13 @@ private fun DiscreetLine(text: String, onClick: () -> Unit, warning: Boolean = f
  * Hidden, it keeps its place, so that nothing moves when it shows.
  */
 @Composable
-private fun VersionBehindCyclist() {
+internal fun VersionBehindCyclist() {
     var shown by rememberSaveable { mutableStateOf(false) }
     var taps by remember { mutableIntStateOf(0) }
     var lastTapAt by remember { mutableLongStateOf(0L) }
-    // Over the cyclist, in the middle of the hills.
+    // Over the cyclist, low in the middle of the hills: the mountain tops above it are left to the start block.
     Box(
-        Modifier.width(140.dp).height(170.dp).clickable(interactionSource = null, indication = null) {
+        Modifier.width(140.dp).height(100.dp).clickable(interactionSource = null, indication = null) {
             val now = System.currentTimeMillis()
             taps = if (now - lastTapAt < TAP_IN_A_ROW_MS) taps + 1 else 1
             lastTapAt = now
@@ -321,8 +333,8 @@ private const val TAPS_TO_SHOW_VERSION = 5
 private const val TAP_IN_A_ROW_MS = 600L
 
 /**
- * The contacts to notify, the problem of the last start if any, or the server unreachable at launch, and the start
- * button, disabled while the server cannot be reached.
+ * The contacts to notify, the ride type, the problem of the last start if any, and the start button. When the server
+ * could not be reached at launch, no ride can start: only the card that says so, with "Réessayer", in their place.
  */
 @Composable
 private fun HomeActions(
@@ -330,32 +342,40 @@ private fun HomeActions(
     serverUnreachable: Boolean,
     contacts: @Composable (enabled: Boolean) -> Unit,
     notified: List<Contact>,
+    rideType: RideType,
+    onRideTypeChange: (RideType) -> Unit,
     onStart: () -> Unit,
     onSignInAgain: () -> Unit,
     onRetry: () -> Unit,
 ) {
+    if (serverUnreachable) {
+        AlertCard(
+            stringResource(R.string.tracking_server_unreachable),
+            stringResource(R.string.tracking_server_unreachable_retry),
+            onRetry,
+            largeButton = true,
+        )
+        return
+    }
     val starting = status.phase == Phase.STARTING
     contacts(!starting)
+    // A little more room between the two choices (who, which ride) than between the type and the button it goes with.
+    Spacer(Modifier.height(24.dp))
+    RideTypeChips(rideType, onRideTypeChange, enabled = !starting)
     Spacer(Modifier.height(16.dp))
-    if (serverUnreachable) {
-        AlertCard(stringResource(R.string.tracking_server_unreachable), stringResource(R.string.tracking_server_unreachable_retry), onRetry)
+    status.problem?.let {
+        ProblemCard(it, onSignInAgain)
         Spacer(Modifier.height(16.dp))
-    } else {
-        status.problem?.let {
-            ProblemCard(it, onSignInAgain)
-            Spacer(Modifier.height(16.dp))
-        }
     }
     Button(
         onClick = onStart,
-        enabled = !starting && !serverUnreachable,
+        enabled = !starting,
         shape = RoundedCornerShape(30.dp),
-        // Starting, the button stays almost as is: the start is under way. Unreachable server, it fades out as a whole,
-        // the background showing through, as disabled buttons on the web: no start possible.
+        // Starting, the button stays almost as is: the start is under way.
         colors = ButtonDefaults.buttonColors(
             containerColor = brand.violet,
-            disabledContainerColor = brand.violet.copy(alpha = if (starting) 0.6f else 0.3f),
-            disabledContentColor = Color.White.copy(alpha = if (starting) 1f else 0.5f),
+            disabledContainerColor = brand.violet.copy(alpha = 0.6f),
+            disabledContentColor = Color.White,
         ),
         modifier = Modifier.fillMaxWidth().height(60.dp),
     ) {
@@ -376,6 +396,52 @@ private fun HomeActions(
         )
     }
 }
+
+/** The ride types, one chip each, the icon above the name: large enough to hit with gloves (US16). */
+@Composable
+private fun RideTypeChips(selected: RideType, onSelect: (RideType) -> Unit, enabled: Boolean) {
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        RideType.entries.forEach { rideType ->
+            val isSelected = rideType == selected
+            val shape = RoundedCornerShape(16.dp)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(shape)
+                    .background(if (isSelected) brand.violetSoft else brand.surface)
+                    .border(if (isSelected) 2.dp else 1.dp, if (isSelected) brand.violet else brand.border, shape)
+                    .selectable(selected = isSelected, enabled = enabled, role = Role.RadioButton) { onSelect(rideType) }
+                    .padding(vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val color = if (isSelected) brand.violetText else brand.muted
+                Icon(painterResource(rideType.icon), contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(rideType.label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = color,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+private val RideType.icon
+    get() = when (this) {
+        RideType.CYCLING -> R.drawable.ic_bike
+        RideType.RUNNING -> R.drawable.ic_run
+        RideType.WALKING -> R.drawable.ic_walk
+    }
+
+private val RideType.label
+    get() = when (this) {
+        RideType.CYCLING -> R.string.tracking_ride_type_cycling
+        RideType.RUNNING -> R.string.tracking_ride_type_running
+        RideType.WALKING -> R.string.tracking_ride_type_walking
+    }
 
 /** The background of the home screen, also behind the sign-in screen: a violet glow and the hills at the bottom. */
 @Composable
@@ -517,7 +583,7 @@ private fun RideContent(
         }
 
         Spacer(Modifier.weight(1f))
-        PulseRing(Modifier.size(240.dp))
+        PulseRing(status.rideInProgress?.type ?: RideType.CYCLING, Modifier.size(240.dp))
         Spacer(Modifier.height(28.dp))
         StatusPill(status, now)
         Spacer(Modifier.weight(1f))
@@ -573,7 +639,7 @@ private fun RideContent(
 
 /** The ring of the mockup: a slowly turning violet arc around the bike. */
 @Composable
-private fun PulseRing(modifier: Modifier) {
+private fun PulseRing(rideType: RideType, modifier: Modifier) {
     val rotation by rememberInfiniteTransition(label = "ring").animateFloat(
         initialValue = 0f,
         targetValue = 360f,
@@ -603,7 +669,7 @@ private fun PulseRing(modifier: Modifier) {
                 style = Stroke(4.dp.toPx(), cap = StrokeCap.Round),
             )
         }
-        Icon(painterResource(R.drawable.ic_bike), contentDescription = null, tint = violet, modifier = Modifier.size(64.dp))
+        Icon(painterResource(rideType.icon), contentDescription = null, tint = violet, modifier = Modifier.size(64.dp))
     }
 }
 
@@ -764,9 +830,12 @@ private fun ProblemCard(problem: RideProblem, onSignInAgain: () -> Unit) {
     else AlertCard(text)
 }
 
-/** A problem on the home screen, in red, with a button to deal with it if there is one. */
+/**
+ * A problem on the home screen, in red, with a button to deal with it if there is one; a [largeButton] when it
+ * stands in for the start button, as large as it (gloves).
+ */
 @Composable
-private fun AlertCard(text: String, buttonText: String? = null, onClick: () -> Unit = {}) {
+private fun AlertCard(text: String, buttonText: String? = null, onClick: () -> Unit = {}, largeButton: Boolean = false) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(brand.redSoft).padding(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -778,7 +847,12 @@ private fun AlertCard(text: String, buttonText: String? = null, onClick: () -> U
         }
         if (buttonText != null) {
             Spacer(Modifier.height(10.dp))
-            OutlinedButton(onClick = onClick, shape = RoundedCornerShape(30.dp), border = BorderStroke(1.dp, brand.red)) {
+            OutlinedButton(
+                onClick = onClick,
+                shape = RoundedCornerShape(30.dp),
+                border = BorderStroke(1.dp, brand.red),
+                modifier = if (largeButton) Modifier.fillMaxWidth().height(60.dp) else Modifier,
+            ) {
                 Text(buttonText, color = brand.red, style = MaterialTheme.typography.labelLarge)
             }
         }
@@ -788,9 +862,14 @@ private fun AlertCard(text: String, buttonText: String? = null, onClick: () -> U
 private fun hasPermission(context: Context, permission: String) =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
-private fun shareLink(context: Context, url: String) {
+private fun shareLink(context: Context, url: String, rideType: RideType) {
+    val message = when (rideType) {
+        RideType.CYCLING -> R.string.tracking_share_message_cycling
+        RideType.RUNNING -> R.string.tracking_share_message_running
+        RideType.WALKING -> R.string.tracking_share_message_walking
+    }
     val send = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
-        .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.tracking_share_message, url))
+        .putExtra(Intent.EXTRA_TEXT, context.getString(message, url))
     context.startActivity(Intent.createChooser(send, context.getString(R.string.tracking_share_link)))
 }

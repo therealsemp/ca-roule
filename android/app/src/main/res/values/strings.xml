@@ -7,6 +7,10 @@
     <string name="tracking_home_greeting">Ça roule,</string>
     <string name="tracking_home_name">%s\u00A0?</string>
     <string name="tracking_home_question">Ça roule\u00A0?</string>
+    <!-- Ride type chips of the home screen (US16) -->
+    <string name="tracking_ride_type_cycling">Vélo</string>
+    <string name="tracking_ride_type_running">Course à pied</string>
+    <string name="tracking_ride_type_walking">Marche</string>
     <string name="tracking_start">Démarrer ma sortie</string>
     <!-- Start button when contacts are selected: %s is the first name of the only one, %d the number of them (2 or more) -->
     <string name="tracking_start_and_notify_one">Démarrer et prévenir %s</string>
@@ -52,8 +56,10 @@
     <string name="tracking_stat_duration">Durée</string>
     <string name="tracking_stat_speed">Vitesse moy.</string>
     <string name="tracking_share_link">Partager le lien</string>
-    <!-- Text sent with the link; %s is the tracking page URL -->
-    <string name="tracking_share_message">Suis ma sortie à vélo en direct : %s</string>
+    <!-- Text sent with the link, by ride type (US16); %s is the tracking page URL -->
+    <string name="tracking_share_message_cycling">Suis ma sortie à vélo en direct : %s</string>
+    <string name="tracking_share_message_running">Suis ma course en direct : %s</string>
+    <string name="tracking_share_message_walking">Suis ma marche en direct : %s</string>
 
     <!-- Bubble of the SMS sent at start (US20) -->
     <string name="tracking_sms_sending_title">Envoi des SMS…</string>
@@ -122,7 +128,9 @@
     </plurals>
 
     <!-- SMS sent to the chosen contacts at start (US20); %s is the tracking page URL -->
-    <string name="sms_ride_started">Suis ma sortie à vélo en direct : %s</string>
+    <string name="sms_ride_started_cycling">Suis ma sortie à vélo en direct : %s</string>
+    <string name="sms_ride_started_running">Suis ma course en direct : %s</string>
+    <string name="sms_ride_started_walking">Suis ma marche en direct : %s</string>
     <!-- "Préparer ton téléphone": the permissions, asked once after signing in (US24) -->
     <string name="prepare_title">Préparer ton téléphone</string>
     <string name="prepare_text">Ça roule a besoin de ces autorisations pour suivre tes sorties. Rien n\'est obligatoire maintenant : tu pourras y revenir.</string>

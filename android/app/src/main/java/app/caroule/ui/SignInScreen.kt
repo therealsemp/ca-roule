@@ -89,7 +89,7 @@ fun SignInScreen(
         ) {
             // Same place for the logo and the title as on the home screen.
             Spacer(Modifier.weight(0.15f))
-            Image(painterResource(R.drawable.logo_mark), contentDescription = null, modifier = Modifier.size(132.dp))
+            Image(painterResource(R.drawable.logo_mark), contentDescription = null, modifier = Modifier.size(104.dp))
             Spacer(Modifier.height(4.dp))
             Text(stringResource(R.string.signin_title), style = MaterialTheme.typography.displayLarge, color = brand.text)
             Spacer(Modifier.height(12.dp))
@@ -99,7 +99,7 @@ fun SignInScreen(
                 color = brand.muted,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.weight(0.65f).heightIn(min = 48.dp))
+            Spacer(Modifier.weight(0.8f).heightIn(min = 48.dp))
             error?.let {
                 ErrorCard(it.text())
                 Spacer(Modifier.height(16.dp))
@@ -129,8 +129,9 @@ fun SignInScreen(
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
-            Spacer(Modifier.weight(0.3f))
-            Spacer(Modifier.height(170.dp))
+            // As on the home screen: the button low, just above the cyclist, who hides the version here too.
+            Spacer(Modifier.weight(0.05f))
+            VersionBehindCyclist()
         }
     }
 }

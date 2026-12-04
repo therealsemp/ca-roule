@@ -10,6 +10,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -30,6 +32,7 @@ import app.caroule.ride.model.RideProblem
 import app.caroule.ride.model.RideStats
 import app.caroule.ride.model.RideStatus
 import app.caroule.ride.model.RideStatus.Phase
+import app.caroule.ride.model.RideType
 import app.caroule.ride.model.TrackPoint
 import app.caroule.ui.theme.CaRouleTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,6 +65,7 @@ class TrackingScreenTest {
     private var retryAsked = false
     private var permissionsGranted by mutableStateOf(true)
     private var preparePhoneAsked = false
+    private val lastRideType = RideType.RUNNING
 
     private fun text(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
     private fun plural(id: Int, n: Int) = compose.activity.resources.getQuantityString(id, n, n)
@@ -84,6 +88,7 @@ class TrackingScreenTest {
                     serverUnreachable = serverUnreachable,
                     onRetry = { retryAsked = true },
                     onPreparePhone = if (permissionsGranted) null else ({ preparePhoneAsked = true }),
+                    lastRideType = lastRideType,
                 )
             }
         }
@@ -94,6 +99,20 @@ class TrackingScreenTest {
         compose.onNodeWithText(text(R.string.tracking_home_greeting)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.tracking_home_name, "Julien")).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.tracking_start)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the ride types are offered above the start button, the last one used preselected, a tap picks another`() {
+        val cycling = compose.onNodeWithText(text(R.string.tracking_ride_type_cycling))
+        val running = compose.onNodeWithText(text(R.string.tracking_ride_type_running))
+        val walking = compose.onNodeWithText(text(R.string.tracking_ride_type_walking))
+        running.assertIsSelected()
+        cycling.assertIsNotSelected()
+        walking.assertIsNotSelected()
+
+        walking.performClick()
+        walking.assertIsSelected()
+        running.assertIsNotSelected()
     }
 
     @Test
@@ -174,7 +193,7 @@ class TrackingScreenTest {
     /** The ride screen with [smsDeliveries], the clock stopped so that the bubble's timers can be checked. */
     private fun rideWithSms(vararg smsDeliveries: SmsDelivery) {
         compose.mainClock.autoAdvance = false
-        status.value = RideStatus(Phase.TRACKING, rideInProgress = RideInProgress("r1", "https://x/s/r1", 42))
+        status.value = RideStatus(Phase.TRACKING, rideInProgress = RideInProgress("r1", "https://x/s/r1", 42, RideType.CYCLING))
         deliveries.value = smsDeliveries.toList()
         compose.mainClock.advanceTimeBy(1_000)
     }
@@ -231,7 +250,7 @@ class TrackingScreenTest {
     @Test
     fun `a ride in progress shows the figures and the stop button`() {
         val stats = RideStats().add(TrackPoint(0, 45.00, 5.0, 5.0)).add(TrackPoint(720_000, 45.10, 5.0, 5.0))
-        status.value = RideStatus(Phase.TRACKING, rideInProgress = RideInProgress("r1", "https://x/s/r1", 42), stats = stats)
+        status.value = RideStatus(Phase.TRACKING, rideInProgress = RideInProgress("r1", "https://x/s/r1", 42, RideType.CYCLING), stats = stats)
 
         compose.onNodeWithText(text(R.string.tracking_active)).assertIsDisplayed()
         compose.onNodeWithText("11,1 km").assertIsDisplayed()
@@ -256,20 +275,20 @@ class TrackingScreenTest {
 
     @Test
     fun `stopping shows that the last points are being sent`() {
-        status.value = RideStatus(Phase.STOPPING, rideInProgress = RideInProgress("r1", "https://x/s/r1", 42))
+        status.value = RideStatus(Phase.STOPPING, rideInProgress = RideInProgress("r1", "https://x/s/r1", 42, RideType.CYCLING))
         compose.onAllNodesWithText(text(R.string.tracking_stopping)).onFirst().assertIsDisplayed()
     }
 
     @Test
-    fun `the share button sends the tracking link`() {
-        status.value = RideStatus(Phase.TRACKING, rideInProgress = RideInProgress("r1", "https://x/s/r1", 42))
+    fun `the share button sends the tracking link, with a text that names the ride type`() {
+        status.value = RideStatus(Phase.TRACKING, rideInProgress = RideInProgress("r1", "https://x/s/r1", 42, RideType.RUNNING))
         compose.onNodeWithText(text(R.string.tracking_share_link)).performClick()
 
         val chooser = shadowOf(compose.activity).nextStartedActivity
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
         @Suppress("DEPRECATION")
         val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
-        assertEquals(text(R.string.tracking_share_message, "https://x/s/r1"), send.getStringExtra(Intent.EXTRA_TEXT))
+        assertEquals("Suis ma course en direct : https://x/s/r1", send.getStringExtra(Intent.EXTRA_TEXT))
     }
 
     @Test
@@ -298,15 +317,19 @@ class TrackingScreenTest {
     }
 
     @Test
-    fun `when the server could not be reached at launch, the start button is disabled and the check can be retried`() {
+    fun `when the server could not be reached at launch, only the card shows, and the check can be retried`() {
         serverUnreachable = true
         compose.onNodeWithText(text(R.string.tracking_server_unreachable)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.tracking_start)).assertIsNotEnabled()
+        compose.onNodeWithText(text(R.string.tracking_start)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.tracking_contacts_title)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.tracking_ride_type_cycling)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.tracking_server_unreachable_retry)).performClick()
         assertTrue(retryAsked)
 
         serverUnreachable = false
         compose.onNodeWithText(text(R.string.tracking_server_unreachable)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.tracking_contacts_title)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tracking_ride_type_cycling)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.tracking_start)).assertIsEnabled()
     }
 

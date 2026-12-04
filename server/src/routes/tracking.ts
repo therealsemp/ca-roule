@@ -19,6 +19,7 @@ trackingRoutes.get("/api/view/:rideId", async (c) => {
 
   return c.json({
     cyclist: ride.cyclist,
+    type: ride.type,
     startedAt: ride.startedAt,
     endedAt: ride.endedAt,
     // Short JSON names: "p" are the packet's points.

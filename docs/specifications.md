@@ -33,7 +33,11 @@ decided.
 
 - A ride exists only on the server: if the server cannot be reached or refuses the token at start, no ride is
   started and the app says why. Without a GPS fix, the ride starts anyway and waits for the first position.
-- Position measured every 2 s, high accuracy (values to revisit with US16, ride type).
+- Three ride types (US16): "Vélo", "Course à pied", "Marche", chosen on the home screen before starting, the last
+  one used preselected ("Vélo" the first time). The type only sets how often the position is measured, always in
+  high accuracy: every 2 s by bike, 3 s running, 5 s walking. Everything else (sending, thresholds, figures) is
+  the same for every type; only the texts and icons change (the ride's icon, the share and SMS texts, the tracking
+  page's subtitle and the rider's icon on its map).
 - Points are sent in packets every 30 s; the tracking page refreshes every 30 s too, in step with the phone: 5 s
   after the next packet is due (last point + 30 s), recomputed after each refresh, never more often. The first accurate point of a
   ride (accuracy of 30 m or better) is sent at once, with the points measured before it.
@@ -105,8 +109,9 @@ decided.
 - Only the e-mail addresses declared by the admin can sign in; another address gets a clear error naming it.
 - At launch, with an account on the phone, the home screen waits behind a spinner (same background, logo and
   greeting) while the server checks the token, which also refreshes the first name. A refused token leads to the
-  sign-in screen. If the server cannot be reached (within 10 s), the home screen shows that it is unreachable,
-  with a "Réessayer" button, and no ride can start until a check reaches it (US23). During a ride, the token is
+  sign-in screen. If the server cannot be reached (within 10 s), no ride can start until a check reaches it
+  (US23): the home screen shows only a red card that says it is unreachable, with a large "Réessayer" button, in
+  place of the contacts, the ride types and the start button. During a ride, the token is
   not checked.
 - A token refused by the server (HTTP 401) is never shown as a network problem: "Jeton refusé". At start (no ride
   is started), with a "Se reconnecter" button to the sign-in screen; during a ride (also in the notification),

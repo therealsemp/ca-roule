@@ -3,6 +3,7 @@ package app.caroule.ride.adapter.outbound
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.caroule.ride.model.RideInProgress
+import app.caroule.ride.model.RideType
 import app.caroule.ride.model.TrackPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -21,7 +22,7 @@ class SharedPreferencesRideInProgressStoreTest {
 
     @Test
     fun `the ride survives a new instance, until cleared`() {
-        val rideInProgress = RideInProgress("r1", "https://x/s/r1", 42)
+        val rideInProgress = RideInProgress("r1", "https://x/s/r1", 42, RideType.CYCLING)
         SharedPreferencesRideInProgressStore(context).save(rideInProgress)
         assertEquals(rideInProgress, SharedPreferencesRideInProgressStore(context).load())
 
@@ -30,8 +31,15 @@ class SharedPreferencesRideInProgressStoreTest {
     }
 
     @Test
+    fun `the ride type is kept with the ride`() {
+        val rideInProgress = RideInProgress("r1", "https://x/s/r1", 42, RideType.WALKING)
+        SharedPreferencesRideInProgressStore(context).save(rideInProgress)
+        assertEquals(RideType.WALKING, SharedPreferencesRideInProgressStore(context).load()?.type)
+    }
+
+    @Test
     fun `the first accurate point received is kept with the ride`() {
-        val rideInProgress = RideInProgress("r1", "https://x/s/r1", 42, accuratePointReceived = true)
+        val rideInProgress = RideInProgress("r1", "https://x/s/r1", 42, RideType.CYCLING, accuratePointReceived = true)
         SharedPreferencesRideInProgressStore(context).save(rideInProgress)
         assertEquals(rideInProgress, SharedPreferencesRideInProgressStore(context).load())
     }

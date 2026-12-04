@@ -8,10 +8,16 @@ export interface User {
   firstName: string;
 }
 
+/** What the cyclist is doing (US16): it only changes the app's GPS interval and the texts and icons. */
+export type RideType = "cycling" | "running" | "walking";
+
+export const RIDE_TYPES: readonly RideType[] = ["cycling", "running", "walking"];
+
 export interface Ride {
   /** Random, unguessable id; also used in the public share link. */
   id: string;
   userId: number;
+  type: RideType;
   startedAt: number;
   endedAt: number | null;
 }

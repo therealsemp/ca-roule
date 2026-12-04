@@ -19,6 +19,7 @@ import app.caroule.ride.adapter.inbound.GpsListener
 import app.caroule.ride.adapter.outbound.BarometerAltitudeProvider
 import app.caroule.ride.adapter.outbound.FileTrackPointPacketQueue
 import app.caroule.ride.adapter.outbound.HttpRideApi
+import app.caroule.ride.adapter.outbound.SharedPreferencesLastRideTypeStore
 import app.caroule.ride.adapter.outbound.SharedPreferencesRideInProgressStore
 import app.caroule.ride.model.RideEvent
 import app.caroule.ride.model.RideStatus
@@ -110,7 +111,15 @@ class CaRouleApp : Application() {
     private val trackPointPacketSender by lazy { TrackPointPacketSender(rideApi, trackPointPacketQueue, rideInProgressStore) }
 
     val startRideUseCase by lazy {
-        StartRideUseCase(rideApi, trackPointPacketQueue, rideInProgressStore, mutableRideStatusFlow, rideEventFlow, rideMutex)
+        StartRideUseCase(
+            rideApi,
+            trackPointPacketQueue,
+            rideInProgressStore,
+            SharedPreferencesLastRideTypeStore(this),
+            mutableRideStatusFlow,
+            rideEventFlow,
+            rideMutex,
+        )
     }
     val resumeRideUseCase by lazy { ResumeRideUseCase(trackPointPacketQueue, rideInProgressStore, mutableRideStatusFlow, rideEventFlow) }
     val recordTrackPointUseCase by lazy { RecordTrackPointUseCase(rideInProgressStore, altitudeProvider, mutableRideStatusFlow) }

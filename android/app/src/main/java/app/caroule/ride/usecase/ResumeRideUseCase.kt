@@ -20,7 +20,7 @@ class ResumeRideUseCase(
     fun resume(): RideInProgress? {
         val rideInProgress = rideInProgressStore.load() ?: return null
         rideStatusFlow.update { it.rideResumed(rideInProgress, trackPointPacketQueue.size()) }
-        rideEventFlow.tryEmit(RideEvent.RideStarted)
+        rideEventFlow.tryEmit(RideEvent.RideStarted(rideInProgress.type))
         return rideInProgress
     }
 }

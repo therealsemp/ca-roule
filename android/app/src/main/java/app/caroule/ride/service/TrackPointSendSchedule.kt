@@ -29,7 +29,7 @@ class TrackPointSendSchedule(
         scope.launch {
             rideEventFlow.collect { rideEvent ->
                 sendJob?.cancel()
-                if (rideEvent == RideEvent.RideStarted) sendJob = sendDuringRide()
+                if (rideEvent is RideEvent.RideStarted) sendJob = sendDuringRide()
             }
         }
     }

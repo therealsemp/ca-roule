@@ -66,7 +66,7 @@ export function ofName(name) {
 // --- Ride state ------------------------------------------------------------------------------
 
 /**
- * @typedef {{ cyclist: string, startedAt: number, endedAt: number | null }} Ride
+ * @typedef {{ cyclist: string, type: "cycling" | "running" | "walking", startedAt: number, endedAt: number | null }} Ride
  * @typedef {{ distanceM: number, avgSpeedKmh: number | null, elevationGainM: number | null, firstT: number | null, lastT: number | null }} Stats
  */
 
@@ -98,6 +98,16 @@ export function describeStats(stats) {
 }
 
 /**
+ * What changes with the ride type (US16): the name of the ride in the subtitle and the rider's icon on the map.
+ * The figures are the same for every type.
+ */
+export const RIDE_TYPES = {
+  cycling: { name: "Sortie à vélo", icon: "bike" },
+  running: { name: "Course à pied", icon: "run" },
+  walking: { name: "Marche", icon: "walk" },
+};
+
+/**
  * Texts of the page for a ride: header card, status banner and the label next to the rider on the map.
  * @param {Ride} ride
  * @param {Stats} stats
@@ -109,6 +119,7 @@ export function describeRide(ride, stats, { now, connectionError = false, timeZo
   const phase = ridePhase(ride, stats, now);
   const startedAt = stats.firstT ?? ride.startedAt;
   const age = stats.lastT === null ? "" : formatAge(now - stats.lastT);
+  const rideType = RIDE_TYPES[ride.type];
   const titles = { ended: `Sortie ${ofName(name)} terminée`, interrupted: `Suivi ${ofName(name)} interrompu` };
 
   const view = {
@@ -117,6 +128,8 @@ export function describeRide(ride, stats, { now, connectionError = false, timeZo
     title: titles[phase] ?? `${name} est en sortie`,
     badge: null,
     subtitle: "",
+    /** Icon of the ride type, before the subtitle and on the rider's marker. */
+    icon: rideType.icon,
     status: null,
     /** Label next to the rider (or the finish flag) on the map; null when nothing is on the map. */
     mapLabel: null,
@@ -124,7 +137,7 @@ export function describeRide(ride, stats, { now, connectionError = false, timeZo
 
   if (phase === "ended") {
     view.badge = { kind: "ended", text: "Terminée" };
-    view.subtitle = `Sortie démarrée à ${time(startedAt)}, terminée à ${time(ride.endedAt)}`;
+    view.subtitle = `${rideType.name} démarrée à ${time(startedAt)}, terminée à ${time(ride.endedAt)}`;
     view.status = {
       kind: "ended",
       icon: "check",
@@ -137,7 +150,7 @@ export function describeRide(ride, stats, { now, connectionError = false, timeZo
 
   if (phase === "waiting") {
     view.badge = { kind: "neutral", text: "En attente" };
-    view.subtitle = `Sortie démarrée à ${time(startedAt)}`;
+    view.subtitle = `${rideType.name} démarrée à ${time(startedAt)}`;
     view.status = {
       kind: "neutral",
       icon: "hourglass",
@@ -145,7 +158,7 @@ export function describeRide(ride, stats, { now, connectionError = false, timeZo
       text: "La carte s'affichera dès qu'elle arrivera.",
     };
   } else {
-    view.subtitle = `Dernière position : ${age}`;
+    view.subtitle = `${rideType.name} · dernière position : ${age}`;
     view.mapLabel = { name, text: age };
     if (phase === "live") {
       view.badge = { kind: "live", text: "En direct" };

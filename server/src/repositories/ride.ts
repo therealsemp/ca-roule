@@ -1,8 +1,9 @@
-import type { Ride } from "../models";
+import type { Ride, RideType } from "../models";
 
 interface RideRow {
   id: string;
   user_id: number;
+  type: RideType;
   started_at: number;
   ended_at: number | null;
 }
@@ -10,14 +11,15 @@ interface RideRow {
 const toRide = (row: RideRow): Ride => ({
   id: row.id,
   userId: row.user_id,
+  type: row.type,
   startedAt: row.started_at,
   endedAt: row.ended_at,
 });
 
 export async function insertRide(db: D1Database, ride: Ride): Promise<void> {
   await db
-    .prepare("INSERT INTO ride (id, user_id, started_at, ended_at) VALUES (?, ?, ?, ?)")
-    .bind(ride.id, ride.userId, ride.startedAt, ride.endedAt)
+    .prepare("INSERT INTO ride (id, user_id, type, started_at, ended_at) VALUES (?, ?, ?, ?, ?)")
+    .bind(ride.id, ride.userId, ride.type, ride.startedAt, ride.endedAt)
     .run();
 }
 

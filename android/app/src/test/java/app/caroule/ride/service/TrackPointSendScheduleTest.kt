@@ -1,6 +1,7 @@
 package app.caroule.ride.service
 
 import app.caroule.ride.model.RideInProgress
+import app.caroule.ride.model.RideType
 import app.caroule.ride.model.TrackPoint
 import app.caroule.ride.usecase.MemoryRideInProgressStore
 import app.caroule.ride.usecase.TrackingTestWiring
@@ -25,7 +26,7 @@ class TrackPointSendScheduleTest {
     fun `the first accurate point is sent at once, with the points measured before it`() = runTest {
         val trackingTestWiring = TrackingTestWiring()
         schedule(trackingTestWiring)
-        trackingTestWiring.startRideUseCase.start()
+        trackingTestWiring.startRideUseCase.start(RideType.CYCLING)
         runCurrent()
 
         trackingTestWiring.recordTrackPointUseCase.record(TrackPoint(1, 45.0, 5.0, 80.0))
@@ -41,7 +42,7 @@ class TrackPointSendScheduleTest {
     fun `then the new points are sent every 30 s`() = runTest {
         val trackingTestWiring = TrackingTestWiring()
         schedule(trackingTestWiring)
-        trackingTestWiring.startRideUseCase.start()
+        trackingTestWiring.startRideUseCase.start(RideType.CYCLING)
         runCurrent()
         trackingTestWiring.recordTrackPointUseCase.record(point(1))
         runCurrent()
@@ -57,7 +58,7 @@ class TrackPointSendScheduleTest {
 
     @Test
     fun `a resumed ride does not send its first accurate point again, and keeps sending every 30 s`() = runTest {
-        val rideInProgress = RideInProgress("r1", "https://x/s/r1", 42, accuratePointReceived = true)
+        val rideInProgress = RideInProgress("r1", "https://x/s/r1", 42, RideType.CYCLING, accuratePointReceived = true)
         val trackingTestWiring = TrackingTestWiring(rideInProgressStore = MemoryRideInProgressStore(rideInProgress))
         schedule(trackingTestWiring)
         trackingTestWiring.resumeRideUseCase.resume()
@@ -74,7 +75,7 @@ class TrackPointSendScheduleTest {
     fun `nothing is sent after the ride is stopped`() = runTest {
         val trackingTestWiring = TrackingTestWiring()
         schedule(trackingTestWiring)
-        trackingTestWiring.startRideUseCase.start()
+        trackingTestWiring.startRideUseCase.start(RideType.CYCLING)
         runCurrent()
         trackingTestWiring.recordTrackPointUseCase.record(point(1))
         trackingTestWiring.stopRideUseCase.stop()

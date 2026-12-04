@@ -1,6 +1,7 @@
 package app.caroule.ride.adapter.outbound
 
 import app.caroule.ride.model.RideInProgress
+import app.caroule.ride.model.RideType
 import app.caroule.ride.model.TrackPoint
 import app.caroule.ride.model.TrackPointPacket
 import app.caroule.ride.port.SendResult
@@ -37,12 +38,23 @@ class HttpRideApiTest {
         mockWebServer.enqueue(MockResponse.Builder().code(code).body(body).build())
 
     @Test
-    fun `createRide returns the ride and its share link`() = runTest {
+    fun `createRide sends the ride type and returns the ride and its share link`() = runTest {
         respond(201, """{"id":"abc","shareUrl":"https://x/s/t","startedAt":42}""")
-        assertEquals(RideInProgress("abc", "https://x/s/t", 42), httpRideApi.createRide())
+        assertEquals(RideInProgress("abc", "https://x/s/t", 42, RideType.RUNNING), httpRideApi.createRide(RideType.RUNNING))
         val request = mockWebServer.takeRequest()
         assertEquals("POST", request.method)
         assertEquals("/api/rides", request.target)
+        assertEquals("""{"type":"running"}""", request.body?.utf8())
+    }
+
+    @Test
+    fun `createRide names every ride type as in the API`() = runTest {
+        val expected = mapOf(RideType.CYCLING to "cycling", RideType.RUNNING to "running", RideType.WALKING to "walking")
+        for ((rideType, apiName) in expected) {
+            respond(201, """{"id":"abc","shareUrl":"https://x/s/t","startedAt":42}""")
+            httpRideApi.createRide(rideType)
+            assertEquals("""{"type":"$apiName"}""", mockWebServer.takeRequest().body?.utf8())
+        }
     }
 
     @Test
@@ -92,7 +104,7 @@ class HttpRideApiTest {
     @Test
     fun `a refused token is reported as such by every call`() = runTest {
         val calls = listOf<suspend () -> Unit>(
-            { httpRideApi.createRide() },
+            { httpRideApi.createRide(RideType.CYCLING) },
             { httpRideApi.sendTrackPointPacket("abc", packet) },
             { httpRideApi.stopRide("abc") },
         )

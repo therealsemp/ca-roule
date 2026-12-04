@@ -17,6 +17,7 @@ import app.caroule.R
 import app.caroule.ride.model.RideProblem
 import app.caroule.ride.model.RideStatus
 import app.caroule.ride.model.RideStatus.Phase
+import app.caroule.ride.model.RideType
 import app.caroule.ui.MainActivity
 import java.time.Instant
 import java.time.ZoneId
@@ -46,7 +47,10 @@ class RideForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> start(intent.getStringArrayListExtra(EXTRA_CONTACT_IDS).orEmpty())
+            ACTION_START -> start(
+                RideType.valueOf(intent.getStringExtra(EXTRA_RIDE_TYPE) ?: RideType.CYCLING.name),
+                intent.getStringArrayListExtra(EXTRA_CONTACT_IDS).orEmpty(),
+            )
             ACTION_STOP -> stop()
             // Restarted by the system after the process was killed: resume the ride in progress, if any.
             else -> resume()
@@ -59,14 +63,19 @@ class RideForegroundService : Service() {
         super.onDestroy()
     }
 
-    /** Starts the ride, then tells the contacts chosen on the home screen (US20). */
-    private fun start(contactIds: List<String>) {
+    /** Starts a ride of [rideType], then tells the contacts chosen on the home screen (US20). */
+    private fun start(rideType: RideType, contactIds: List<String>) {
         if (caRouleApp.rideStatusFlow.value.phase != Phase.IDLE) return
         goForeground(getString(R.string.notification_starting))
         scope.launch {
-            val rideInProgress = caRouleApp.startRideUseCase.start() ?: return@launch quit()
+            val rideInProgress = caRouleApp.startRideUseCase.start(rideType) ?: return@launch quit()
             showRide()
-            caRouleApp.notifyContactsAtStartUseCase.notify(contactIds, getString(R.string.sms_ride_started, rideInProgress.shareUrl))
+            val smsText = when (rideType) {
+                RideType.CYCLING -> R.string.sms_ride_started_cycling
+                RideType.RUNNING -> R.string.sms_ride_started_running
+                RideType.WALKING -> R.string.sms_ride_started_walking
+            }
+            caRouleApp.notifyContactsAtStartUseCase.notify(contactIds, getString(smsText, rideInProgress.shareUrl))
         }
     }
 
@@ -157,16 +166,18 @@ class RideForegroundService : Service() {
         internal const val ACTION_START = "app.caroule.START"
         internal const val ACTION_STOP = "app.caroule.STOP"
         private const val EXTRA_CONTACT_IDS = "contact_ids"
+        private const val EXTRA_RIDE_TYPE = "ride_type"
         // A channel's importance cannot be raised once created: a new id applies the settings above.
         private const val CHANNEL_ID = "ride_tracking"
         private const val NOTIFICATION_ID = 1
 
         private const val NOTIFICATION_REFRESH_MS = 10_000L
 
-        /** Starts a ride and sends the SMS to the contacts [contactIds]. */
-        fun start(context: Context, contactIds: List<String>) {
+        /** Starts a ride of [rideType] and sends the SMS to the contacts [contactIds]. */
+        fun start(context: Context, rideType: RideType, contactIds: List<String>) {
             val intent = Intent(context, RideForegroundService::class.java)
                 .setAction(ACTION_START)
+                .putExtra(EXTRA_RIDE_TYPE, rideType.name)
                 .putStringArrayListExtra(EXTRA_CONTACT_IDS, ArrayList(contactIds))
             ContextCompat.startForegroundService(context, intent)
         }

@@ -1,6 +1,7 @@
 package app.caroule.ride.adapter.outbound
 
 import app.caroule.ride.model.RideInProgress
+import app.caroule.ride.model.RideType
 import app.caroule.ride.model.TrackPoint
 import app.caroule.ride.model.TrackPointPacket
 import app.caroule.ride.port.RideApi
@@ -12,6 +13,10 @@ import kotlinx.serialization.Serializable
 
 /** [RideApi] over HTTP. */
 class HttpRideApi(private val caRouleHttpClient: CaRouleHttpClient) : RideApi {
+
+    /** Body of `POST /api/rides`. */
+    @Serializable
+    private data class CreateRideBody(@SerialName("type") val type: String)
 
     /** Response of `POST /api/rides`. */
     @Serializable
@@ -31,9 +36,11 @@ class HttpRideApi(private val caRouleHttpClient: CaRouleHttpClient) : RideApi {
         @SerialName("alt") val altitude: Double? = null,
     )
 
-    override suspend fun createRide(): RideInProgress =
-        caRouleHttpClient.call("POST", "/api/rides", caRouleHttpClient.emptyBody) { caRouleHttpClient.decode<CreatedRide>(it) }
-            .let { RideInProgress(it.id, it.shareUrl, it.startedAt) }
+    override suspend fun createRide(rideType: RideType): RideInProgress {
+        val body = caRouleHttpClient.jsonBody(CreateRideBody(rideType.apiName))
+        return caRouleHttpClient.call("POST", "/api/rides", body) { caRouleHttpClient.decode<CreatedRide>(it) }
+            .let { RideInProgress(it.id, it.shareUrl, it.startedAt, rideType) }
+    }
 
     override suspend fun sendTrackPointPacket(rideId: String, packet: TrackPointPacket): SendResult =
         try {
@@ -51,6 +58,14 @@ class HttpRideApi(private val caRouleHttpClient: CaRouleHttpClient) : RideApi {
     override suspend fun stopRide(rideId: String) {
         caRouleHttpClient.call("POST", "/api/rides/$rideId/stop", caRouleHttpClient.emptyBody) {}
     }
+
+    /** The ride types of docs/api.md. */
+    private val RideType.apiName
+        get() = when (this) {
+            RideType.CYCLING -> "cycling"
+            RideType.RUNNING -> "running"
+            RideType.WALKING -> "walking"
+        }
 
     private fun TrackPoint.toBody() = TrackPointBody(time = t, latitude = lat, longitude = lon, accuracy = acc, altitude = alt)
 }

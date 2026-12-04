@@ -6,6 +6,7 @@ import android.os.Looper
 import android.util.Log
 import app.caroule.ride.model.RideEvent
 import app.caroule.ride.model.RideProblem
+import app.caroule.ride.model.RideType
 import app.caroule.ride.model.TrackPoint
 import app.caroule.ride.usecase.RecordTrackPointUseCase
 import app.caroule.ride.usecase.ReportRideProblemUseCase
@@ -43,16 +44,17 @@ class GpsListener(
         scope.launch {
             rideEventFlow.collect { rideEvent ->
                 when (rideEvent) {
-                    RideEvent.RideStarted -> listen()
+                    is RideEvent.RideStarted -> listen(rideEvent.rideType)
                     RideEvent.RideEnded -> locationClient.removeLocationUpdates(locationCallback)
                 }
             }
         }
     }
 
-    private fun listen() {
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, LOCATION_INTERVAL_MS)
-            .setMinUpdateIntervalMillis(LOCATION_INTERVAL_MS)
+    /** One position every [RideType.measurementIntervalMs], always in high accuracy (US16). */
+    private fun listen(rideType: RideType) {
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, rideType.measurementIntervalMs)
+            .setMinUpdateIntervalMillis(rideType.measurementIntervalMs)
             .build()
         try {
             locationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
@@ -64,8 +66,6 @@ class GpsListener(
 
     private companion object {
         const val TAG = "GpsListener"
-        /** One position every 2 s, high accuracy. */
-        const val LOCATION_INTERVAL_MS = 2_000L
     }
 }
 

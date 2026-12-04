@@ -4,6 +4,7 @@ import app.caroule.ride.model.RideEvent
 import app.caroule.ride.model.RideProblem
 import app.caroule.ride.model.RideStatus
 import app.caroule.ride.model.RideStatus.Phase
+import app.caroule.ride.model.RideType
 import app.caroule.ride.service.FlushResult
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -17,7 +18,7 @@ class StopRideUseCaseTest {
     private val stopRideUseCase = trackingTestWiring.stopRideUseCase
 
     private suspend fun rideWithOnePoint() {
-        trackingTestWiring.startRideUseCase.start()
+        trackingTestWiring.startRideUseCase.start(RideType.CYCLING)
         trackingTestWiring.recordTrackPointUseCase.record(point(1))
     }
 
@@ -72,6 +73,6 @@ class StopRideUseCaseTest {
         rideWithOnePoint()
         rideApi.online = false
         stopRideUseCase.stop()
-        assertEquals(listOf(RideEvent.RideStarted, RideEvent.RideEnded), trackingTestWiring.rideEvents)
+        assertEquals(listOf(RideEvent.RideStarted(RideType.CYCLING), RideEvent.RideEnded), trackingTestWiring.rideEvents)
     }
 }

@@ -76,14 +76,22 @@ The current user. Used by the app at launch to check its token and refresh the f
 
 ### `POST /api/rides`
 
-Starts a ride. No body.
+Starts a ride.
+
+```json
+{ "type": "running" }
+```
+
+| Field | Type | Rule |
+| --- | --- | --- |
+| `type` | string | The ride type (US16): `cycling`, `running` or `walking`. Optional: no body, or no `type`, starts a `cycling` ride (apps released before US16 send none) |
 
 `201`
 ```json
 { "id": "9JC994w0PC47oY8OuLjiMQ", "shareUrl": "https://…/s/9JC994w0PC47oY8OuLjiMQ", "startedAt": 1764264000000 }
 ```
 
-`shareUrl` is the link to send to followers.
+`shareUrl` is the link to send to followers. Unknown type: `400 {"error": "invalid_ride_type"}`.
 
 ### `POST /api/rides/:id/track-point-packets`
 
@@ -139,10 +147,12 @@ Ride state and the packets whose `t` is greater than `after` (all packets if omi
 ```json
 {
   "cyclist": "Camille",
+  "type": "cycling",
   "startedAt": 1764264000000,
   "endedAt": null,
   "packets": [{ "t": 1764264003000, "p": [{ "t": 1764264003000, "lat": 45.0001, "lon": 5.0002, "acc": 4.5 }] }]
 }
 ```
 
-`endedAt` is `null` while the ride is in progress. Unknown ride: `404 {"error": "ride_not_found"}`.
+`type` is the ride type given at start (`cycling`, `running` or `walking`). `endedAt` is `null` while the ride is
+in progress. Unknown ride: `404 {"error": "ride_not_found"}`.

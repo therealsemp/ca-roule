@@ -3,9 +3,11 @@ package app.caroule.ride.usecase
 import app.caroule.ride.model.RideEvent
 import app.caroule.ride.model.RideInProgress
 import app.caroule.ride.model.RideStatus
+import app.caroule.ride.model.RideType
 import app.caroule.ride.model.TrackPoint
 import app.caroule.ride.model.TrackPointPacket
 import app.caroule.ride.port.AltitudeProvider
+import app.caroule.ride.port.LastRideTypeStore
 import app.caroule.ride.port.RideApi
 import app.caroule.ride.port.RideInProgressStore
 import app.caroule.ride.port.SendResult
@@ -28,6 +30,7 @@ class TrackingTestWiring(
 ) {
     val trackPointPacketQueue = MemoryTrackPointPacketQueue()
     val altitudeProvider = FakeAltitudeProvider()
+    val lastRideTypeStore = MemoryLastRideTypeStore()
     val rideStatusFlow = MutableStateFlow(RideStatus())
     /** Replays everything, so that tests read the events published so far ([rideEvents]). */
     val rideEventFlow = MutableSharedFlow<RideEvent>(replay = Int.MAX_VALUE)
@@ -35,7 +38,7 @@ class TrackingTestWiring(
     private val trackPointPacketSender = TrackPointPacketSender(rideApi, trackPointPacketQueue, rideInProgressStore)
 
     val startRideUseCase =
-        StartRideUseCase(rideApi, trackPointPacketQueue, rideInProgressStore, rideStatusFlow, rideEventFlow, rideMutex)
+        StartRideUseCase(rideApi, trackPointPacketQueue, rideInProgressStore, lastRideTypeStore, rideStatusFlow, rideEventFlow, rideMutex)
     val resumeRideUseCase = ResumeRideUseCase(trackPointPacketQueue, rideInProgressStore, rideStatusFlow, rideEventFlow)
     val recordTrackPointUseCase = RecordTrackPointUseCase(rideInProgressStore, altitudeProvider, rideStatusFlow)
     val sendTrackPointsUseCase =
@@ -51,6 +54,13 @@ class TrackingTestWiring(
 
 /** An accurate point at time [t]. */
 fun point(t: Long) = TrackPoint(t, 45.0, 5.0, 5.0)
+
+class MemoryLastRideTypeStore(private var rideType: RideType? = null) : LastRideTypeStore {
+    override fun load() = rideType
+    override fun save(rideType: RideType) {
+        this.rideType = rideType
+    }
+}
 
 class MemoryRideInProgressStore(private var rideInProgress: RideInProgress? = null) : RideInProgressStore {
     private val points = mutableListOf<TrackPoint>()
@@ -104,10 +114,10 @@ class FakeRideApi : RideApi {
         if (!tokenValid) throw TokenRejectedException("HTTP 401: unauthorized")
     }
 
-    override suspend fun createRide(): RideInProgress {
+    override suspend fun createRide(rideType: RideType): RideInProgress {
         checkOnline()
         created++
-        return RideInProgress("r1", "https://x/s/r1", 42)
+        return RideInProgress("r1", "https://x/s/r1", 42, rideType)
     }
 
     override suspend fun sendTrackPointPacket(rideId: String, packet: TrackPointPacket): SendResult {

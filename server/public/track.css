@@ -224,9 +224,23 @@ h1 {
 }
 
 .subtitle {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
   margin: 4px 0 0;
   color: var(--muted);
   font-weight: 500;
+}
+
+.subtitle .icon {
+  width: 18px;
+  height: 18px;
+  /* Centred on the first line when the subtitle wraps. */
+  margin-top: 3px;
+}
+
+.subtitle .icon[hidden] {
+  display: none;
 }
 
 .badge {
